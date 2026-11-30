@@ -49,7 +49,39 @@ app.get('/api/audit', async (req, res) => {
     tentativaCardsSemDeduplicacao: null,
     tentativaCardsComDeduplicacao: null,
     duplicatasEncontradasEmCards: [],
+    tabelasEurofarmaExistentes: null,
+    viewsEurofarmaExistentes: null,
   };
+
+  // 0. Lista tabelas existentes em warehouse-pibernat.SPA
+  try {
+    const [rowsTables] = await bigquery.query({
+      query: `
+        SELECT table_name, table_type
+        FROM \`warehouse-pibernat.SPA.INFORMATION_SCHEMA.TABLES\`
+        WHERE table_name LIKE '%EUROFARMA%'
+      `,
+      location: bigqueryLocation,
+    });
+    relatorio.tabelasEurofarmaExistentes = rowsTables;
+  } catch (err) {
+    relatorio.tabelasEurofarmaExistentes = { erro: err.message };
+  }
+
+  // 0.1 Lista views existentes em warehouse-pibernat.SPA
+  try {
+    const [rowsViews] = await bigquery.query({
+      query: `
+        SELECT table_name, view_definition
+        FROM \`warehouse-pibernat.SPA.INFORMATION_SCHEMA.VIEWS\`
+        WHERE table_name LIKE '%EUROFARMA%'
+      `,
+      location: bigqueryLocation,
+    });
+    relatorio.viewsEurofarmaExistentes = rowsViews;
+  } catch (err) {
+    relatorio.viewsEurofarmaExistentes = { erro: err.message };
+  }
 
   // 1. Testa EUROFARMA_PROCESSOS com job em qualidade-poc
   try {
