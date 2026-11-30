@@ -30,7 +30,100 @@ app.get('/api/health', (req, res) => {
     timestamp: new Date().toISOString(),
     bigqueryProject: bigqueryProjectId,
     table: bigqueryDatasetTable,
+    fallbackTable: bigqueryFallbackTable,
   });
+});
+
+// Endpoint de Auditoria detalhada
+app.get('/api/audit', async (req, res) => {
+  const relatorio = {
+    horario: new Date().toISOString(),
+    configuracao: {
+      billingProject: bigqueryProjectId,
+      location: bigqueryLocation,
+      tabelaPrincipal: bigqueryDatasetTable,
+      tabelaFallback: bigqueryFallbackTable,
+    },
+    tentativaProcessosQualidadePoc: null,
+    tentativaProcessosWarehousePibernat: null,
+    tentativaCardsSemDeduplicacao: null,
+    tentativaCardsComDeduplicacao: null,
+    duplicatasEncontradasEmCards: [],
+  };
+
+  // 1. Testa EUROFARMA_PROCESSOS com job em qualidade-poc
+  try {
+    const [rows] = await bigquery.query({
+      query: `SELECT COUNT(*) as total FROM \`${bigqueryDatasetTable}\``,
+      location: bigqueryLocation,
+    });
+    relatorio.tentativaProcessosQualidadePoc = { status: 'sucesso', total: rows[0].total };
+  } catch (err) {
+    relatorio.tentativaProcessosQualidadePoc = { status: 'erro', erro: err.message };
+  }
+
+  // 2. Testa EUROFARMA_PROCESSOS com job em warehouse-pibernat
+  try {
+    const bqWarehouse = new BigQuery({ projectId: 'warehouse-pibernat' });
+    const [rows] = await bqWarehouse.query({
+      query: `SELECT COUNT(*) as total FROM \`${bigqueryDatasetTable}\``,
+      location: bigqueryLocation,
+    });
+    relatorio.tentativaProcessosWarehousePibernat = { status: 'sucesso', total: rows[0].total };
+  } catch (err) {
+    relatorio.tentativaProcessosWarehousePibernat = { status: 'erro', erro: err.message };
+  }
+
+  // 3. Testa EUROFARMA_CARDS sem deduplicação
+  try {
+    const [rows] = await bigquery.query({
+      query: `SELECT COUNT(*) as total FROM \`${bigqueryFallbackTable}\``,
+      location: bigqueryLocation,
+    });
+    relatorio.tentativaCardsSemDeduplicacao = { status: 'sucesso', total: rows[0].total };
+  } catch (err) {
+    relatorio.tentativaCardsSemDeduplicacao = { status: 'erro', erro: err.message };
+  }
+
+  // 4. Testa EUROFARMA_CARDS COM a deduplicação de Victor
+  try {
+    const [rows] = await bigquery.query({
+      query: `
+        SELECT
+          refer_ncia_cliente,
+          refer_ncia_card,
+          COUNT(*) as qtd
+        FROM \`${bigqueryFallbackTable}\`
+        GROUP BY refer_ncia_cliente, refer_ncia_card
+        HAVING count(*) > 1
+        ORDER BY qtd DESC
+      `,
+      location: bigqueryLocation,
+    });
+    relatorio.duplicatasEncontradasEmCards = rows;
+
+    const [rowsDedup] = await bigquery.query({
+      query: `
+        SELECT COUNT(*) as total FROM (
+          SELECT * FROM \`${bigqueryFallbackTable}\` AS t
+          QUALIFY
+            NULLIF(TRIM(refer_ncia_card), '') IS NULL
+            OR ROW_NUMBER() OVER (
+              PARTITION BY
+                TRIM(refer_ncia_cliente),
+                TRIM(refer_ncia_card)
+              ORDER BY TO_JSON_STRING(t)
+            ) = 1
+        )
+      `,
+      location: bigqueryLocation,
+    });
+    relatorio.tentativaCardsComDeduplicacao = { status: 'sucesso', total: rowsDedup[0].total };
+  } catch (err) {
+    relatorio.tentativaCardsComDeduplicacao = { status: 'erro', erro: err.message };
+  }
+
+  res.json(relatorio);
 });
 
 app.get('/api/processos', async (req, res) => {
@@ -127,7 +220,7 @@ app.get('/api/processos', async (req, res) => {
       ) = 1
   `;
 
-  // 2. Query fallback (EUROFARMA_CARDS) caso EUROFARMA_PROCESSOS ainda não tenha permissões
+  // 2. Query fallback (EUROFARMA_CARDS) COM DEDUPLICAÇÃO
   const queryFallback = `
     SELECT
       COALESCE(current_phase, 'Pendente') as status,
@@ -187,7 +280,15 @@ app.get('/api/processos', async (req, res) => {
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', limite_de_devolu_o_cntr) as data_inicio_demurrage,
       SAFE_CAST(REGEXP_REPLACE(valor_di_ria_demurrage_usd_1, r'[^0-9.]', '') AS FLOAT64) as valor_demurrage_usd,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(chegada_da_carga_no_eadi, presen_a_da_carga_no_eadi, data_de_recebimento_do_armaz_m)) as data_entrada_recinto
-    FROM \`${bigqueryFallbackTable}\`
+    FROM \`${bigqueryFallbackTable}\` AS t
+    QUALIFY
+      NULLIF(TRIM(refer_ncia_card), '') IS NULL
+      OR ROW_NUMBER() OVER (
+        PARTITION BY
+          TRIM(refer_ncia_cliente),
+          TRIM(refer_ncia_card)
+        ORDER BY TO_JSON_STRING(t)
+      ) = 1
   `;
 
   try {
