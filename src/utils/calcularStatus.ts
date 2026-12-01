@@ -153,44 +153,51 @@ export function calcularProcessos(
   slaPorModal: ConfiguracaoSla,
   calendario: CalendarioOperacional | Record<Modal, CalendarioOperacional> = calendarioPadrao,
 ): ProcessoComPrazo[] {
-  return dados.map((processo) => {
-    const inicio = processo[dataInicio] as string | null
-    const fim = processo[dataFim] as string | null
+  return dados
+    .filter((processo) => {
+      const inicio = processo[dataInicio] as string | null
+      const fim = processo[dataFim] as string | null
 
-    const modal = identificarModal(processo.modal)
+      return Boolean(inicio?.trim()) && !fim?.trim()
+    })
+    .map((processo) => {
+      const inicio = processo[dataInicio] as string | null
+      const fim = processo[dataFim] as string | null
 
-    // Aceita tanto um calendário único quanto um calendário por modal.
-    const calendarioSelecionado =
-      'diasConsiderados' in calendario
-        ? calendario
-        : modal
-          ? calendario[modal]
-          : calendarioPadrao
+      const modal = identificarModal(processo.modal)
 
-    const horas = calcularHorasUteis(
-      inicio,
-      fim,
-      calendarioSelecionado,
-    )
+      // Aceita tanto um calendário único quanto um calendário por modal.
+      const calendarioSelecionado =
+        'diasConsiderados' in calendario
+          ? calendario
+          : modal
+            ? calendario[modal]
+            : calendarioPadrao
 
-    const dias = Number((horas / 24).toFixed(2))
-
-    let farol: StatusPrazo = 'Pendente'
-
-    if (inicio && modal) {
-      farol = classificarPrazoPorHoras(
-        horas,
-        slaPorModal[modal],
+      const horas = calcularHorasUteis(
+        inicio,
+        fim,
+        calendarioSelecionado,
       )
-    }
 
-    return {
-      ...processo,
-      horas,
-      dias,
-      farol,
-    }
-  })
+      const dias = Number((horas / 24).toFixed(2))
+
+      let farol: StatusPrazo = 'Pendente'
+
+      if (inicio && modal) {
+        farol = classificarPrazoPorHoras(
+          horas,
+          slaPorModal[modal],
+        )
+      }
+
+      return {
+        ...processo,
+        horas,
+        dias,
+        farol,
+      }
+    })
 
 
 
