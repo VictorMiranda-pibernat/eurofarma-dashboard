@@ -1,4 +1,6 @@
+import { useMemo, useState } from 'react'
 import { ControleOperacional } from '../components/dashboard/ControleOperacional'
+import { ResumoExecutivoPagina, type FiltroResumoPagina } from '../components/dashboard/ResumoExecutivoPagina'
 import { mockLogisticaMetricas } from '../data/mockLogisticaMetricas'
 import { calcularProcessos, calcularProcessosHistorico } from '../utils/calcularStatus'
 import { useProcessos } from '../contexts/ProcessosContext'
@@ -26,6 +28,63 @@ const colunasLogistica: ColunaTabela[] = [
 export function Logistica() {
   const { getProcessosLogistica } = useProcessos()
   const baseProcessos = getProcessosLogistica()
+  const [filtroResumo, setFiltroResumo] = useState<FiltroResumoPagina>('todos')
+  const [plantaFiltro, setPlantaFiltro] = useState('')
+
+  function handleMudarFiltro(filtro: FiltroResumoPagina, plantaNome?: string) {
+    setFiltroResumo(filtro)
+    setPlantaFiltro(filtro === 'planta_principal' && plantaNome ? plantaNome : '')
+  }
+
+  const paineis = useMemo(() => {
+    return mockLogisticaMetricas
+      .filter((metrica) => [1].includes(metrica.id))
+      .map((metrica) => {
+        let dadosFiltrados: ProcessoImportacao[] = baseProcessos
+
+        if (metrica.id === 2 || metrica.id === 4) {
+          dadosFiltrados = baseProcessos.filter(
+            (processo) => processo.possui_li === false,
+          )
+        }
+        if (metrica.id === 3 || metrica.id === 5) {
+          dadosFiltrados = baseProcessos.filter(
+            (processo) => processo.possui_li === true,
+          )
+        }
+
+        const abertos = calcularProcessos(
+          dadosFiltrados,
+          metrica.dataInicio,
+          metrica.dataFim,
+          metrica.slaPorModal,
+          metrica.calendarioPorModal,
+        )
+        const concluidos = calcularProcessosHistorico(
+          dadosFiltrados,
+          metrica.dataInicio,
+          metrica.dataFim,
+          metrica.slaPorModal,
+          metrica.calendarioPorModal,
+        )
+        const configuracao: ConfiguracaoControle = {
+          titulo: metrica.titulo,
+          dataInicio: metrica.dataInicio,
+          dataFim: metrica.dataFim,
+          colunas: colunasLogistica,
+          slaPorModal: metrica.slaPorModal,
+          tipoPrazo: 'Dias corridos',
+        }
+        return { id: metrica.id, titulo: metrica.titulo, abertos, concluidos, configuracao }
+      })
+  }, [baseProcessos])
+
+  const modoExterno =
+    filtroResumo === 'concluidos'
+      ? 'historico'
+      : filtroResumo === 'em_aberto'
+      ? 'aberto'
+      : null
 
   return (
     <div className="space-y-6">
@@ -40,59 +99,22 @@ export function Logistica() {
         </p>
       </div>
 
-      {mockLogisticaMetricas
-        .filter((metrica) => [1].includes(metrica.id))
-        .map((metrica) => {
-          let dadosFiltrados: ProcessoImportacao[] = baseProcessos
+      <ResumoExecutivoPagina
+        metricas={paineis}
+        filtroAtivo={filtroResumo}
+        onMudarFiltro={handleMudarFiltro}
+      />
 
-          // Indicadores 2 e 4: somente processos sem LI.
-          if (metrica.id === 2 || metrica.id === 4) {
-            dadosFiltrados = baseProcessos.filter(
-              (processo) => processo.possui_li === false,
-            )
-          }
-
-          // Indicadores 3 e 5: somente processos com LI.
-          if (metrica.id === 3 || metrica.id === 5) {
-            dadosFiltrados = baseProcessos.filter(
-              (processo) => processo.possui_li === true,
-            )
-          }
-
-          const dadosCalculados = calcularProcessos(
-            dadosFiltrados,
-            metrica.dataInicio,
-            metrica.dataFim,
-            metrica.slaPorModal,
-            metrica.calendarioPorModal,
-          )
-
-          const dadosHistorico = calcularProcessosHistorico(
-            dadosFiltrados,
-            metrica.dataInicio,
-            metrica.dataFim,
-            metrica.slaPorModal,
-            metrica.calendarioPorModal,
-          )
-
-          const configuracao: ConfiguracaoControle = {
-            titulo: metrica.titulo,
-            dataInicio: metrica.dataInicio,
-            dataFim: metrica.dataFim,
-            colunas: colunasLogistica,
-            slaPorModal: metrica.slaPorModal,
-            tipoPrazo: 'Dias corridos',
-          }
-
-          return (
-            <ControleOperacional
-              key={metrica.id}
-              dados={dadosCalculados}
-              dadosHistorico={dadosHistorico}
-              configuracao={configuracao}
-            />
-          )
-        })}
+      {paineis.map((painel) => (
+        <ControleOperacional
+          key={painel.id}
+          dados={painel.abertos}
+          dadosHistorico={painel.concluidos}
+          configuracao={painel.configuracao}
+          modoExterno={modoExterno}
+          plantaExterna={plantaFiltro}
+        />
+      ))}
     </div>
   )
 }

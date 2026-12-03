@@ -1,4 +1,6 @@
+import { useMemo, useState } from 'react'
 import { ControleOperacional } from '../components/dashboard/ControleOperacional'
+import { ResumoExecutivoPagina, type FiltroResumoPagina } from '../components/dashboard/ResumoExecutivoPagina'
 import { mockArmazenagemLeadTimeMetricas } from '../data/mockArmazenagemLeadTimeMetricas'
 import { calcularProcessos, calcularProcessosHistorico, calcularVencimentoArmazenagem } from '../utils/calcularStatus'
 import { useProcessos } from '../contexts/ProcessosContext'
@@ -26,6 +28,66 @@ const colunasArmazenagemLeadTime: ColunaTabela[] = [
 export function ArmazenagemLeadTime() {
   const { getProcessosArmazenagem } = useProcessos()
   const baseProcessos = getProcessosArmazenagem()
+  const [filtroResumo, setFiltroResumo] = useState<FiltroResumoPagina>('todos')
+  const [plantaFiltro, setPlantaFiltro] = useState('')
+
+  function handleMudarFiltro(filtro: FiltroResumoPagina, plantaNome?: string) {
+    setFiltroResumo(filtro)
+    setPlantaFiltro(filtro === 'planta_principal' && plantaNome ? plantaNome : '')
+  }
+
+  const paineis = useMemo(() => {
+    return mockArmazenagemLeadTimeMetricas.map((metrica) => {
+      const dadosFiltrados: ProcessoImportacao[] = baseProcessos
+
+      const abertos =
+        metrica.titulo === 'VENCIMENTO DE ARMAZENAGEM'
+          ? calcularVencimentoArmazenagem(dadosFiltrados, metrica.slaPorModal)
+          : calcularProcessos(
+              dadosFiltrados,
+              metrica.dataInicio,
+              metrica.dataFim,
+              metrica.slaPorModal,
+              metrica.calendarioPorModal,
+            )
+
+      const concluidos =
+        metrica.titulo === 'VENCIMENTO DE ARMAZENAGEM'
+          ? []
+          : calcularProcessosHistorico(
+              dadosFiltrados,
+              metrica.dataInicio,
+              metrica.dataFim,
+              metrica.slaPorModal,
+              metrica.calendarioPorModal,
+            )
+
+      const configuracao: ConfiguracaoControle = {
+        titulo: metrica.titulo,
+        dataInicio: metrica.dataInicio,
+        dataFim: metrica.dataFim,
+        colunas: colunasArmazenagemLeadTime,
+        slaPorModal: metrica.slaPorModal,
+        tipoPrazo: 'Dias corridos',
+      }
+
+      return {
+        id: metrica.id,
+        titulo: metrica.titulo,
+        abertos,
+        concluidos,
+        temHistorico: metrica.titulo !== 'VENCIMENTO DE ARMAZENAGEM',
+        configuracao,
+      }
+    })
+  }, [baseProcessos])
+
+  const modoExterno =
+    filtroResumo === 'concluidos'
+      ? 'historico'
+      : filtroResumo === 'em_aberto'
+      ? 'aberto'
+      : null
 
   return (
     <div className="space-y-6">
@@ -40,59 +102,29 @@ export function ArmazenagemLeadTime() {
         </p>
       </div>
 
-      {mockArmazenagemLeadTimeMetricas.map((metrica) => {
-        const dadosFiltrados: ProcessoImportacao[] = baseProcessos
+      <ResumoExecutivoPagina
+        metricas={paineis}
+        filtroAtivo={filtroResumo}
+        onMudarFiltro={handleMudarFiltro}
+      />
 
-        const dadosCalculados =
-          metrica.titulo === 'VENCIMENTO DE ARMAZENAGEM'
-            ? calcularVencimentoArmazenagem(
-              dadosFiltrados,
-              metrica.slaPorModal,
-            )
-            : calcularProcessos(
-              dadosFiltrados,
-              metrica.dataInicio,
-              metrica.dataFim,
-              metrica.slaPorModal,
-              metrica.calendarioPorModal,
-            )
+      {paineis.map((painel) => (
+        <div key={painel.id} className="space-y-2">
+          {painel.titulo === 'VENCIMENTO DE ARMAZENAGEM' && (
+            <p className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-medium text-[#07519A] dark:border-[#1E4A7D] dark:bg-[#091F3D] dark:text-blue-200">
+              <strong>Regra aplicada:</strong> Monitora apenas processos ativos com data de vencimento de armazenagem preenchida e sem saída do recinto registrada.
+            </p>
+          )}
 
-        const dadosHistorico =
-          metrica.titulo === 'VENCIMENTO DE ARMAZENAGEM'
-            ? undefined
-            : calcularProcessosHistorico(
-              dadosFiltrados,
-              metrica.dataInicio,
-              metrica.dataFim,
-              metrica.slaPorModal,
-              metrica.calendarioPorModal,
-            )
-
-        const configuracao: ConfiguracaoControle = {
-          titulo: metrica.titulo,
-          dataInicio: metrica.dataInicio,
-          dataFim: metrica.dataFim,
-          colunas: colunasArmazenagemLeadTime,
-          slaPorModal: metrica.slaPorModal,
-          tipoPrazo: 'Dias corridos',
-        }
-
-        return (
-          <div key={metrica.id} className="space-y-2">
-            {metrica.titulo === 'VENCIMENTO DE ARMAZENAGEM' && (
-              <p className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-medium text-[#07519A] dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-300">
-                <strong>Regra aplicada:</strong> Monitora apenas processos ativos com data de vencimento de armazenagem preenchida e sem saída do recinto registrada.
-              </p>
-            )}
-
-            <ControleOperacional
-              dados={dadosCalculados}
-              dadosHistorico={dadosHistorico}
-              configuracao={configuracao}
-            />
-          </div>
-        )
-      })}
+          <ControleOperacional
+            dados={painel.abertos}
+            dadosHistorico={painel.temHistorico ? painel.concluidos : undefined}
+            configuracao={painel.configuracao}
+            modoExterno={painel.temHistorico ? modoExterno : null}
+            plantaExterna={plantaFiltro}
+          />
+        </div>
+      ))}
     </div>
   )
 }

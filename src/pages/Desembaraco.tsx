@@ -1,4 +1,6 @@
+import { useMemo, useState } from 'react'
 import { ControleOperacional } from '../components/dashboard/ControleOperacional'
+import { ResumoExecutivoPagina, type FiltroResumoPagina } from '../components/dashboard/ResumoExecutivoPagina'
 import { mockDesembaracoMetricas } from '../data/mockDesembaracoMetricas'
 import { calcularProcessos, calcularProcessosHistorico } from '../utils/calcularStatus'
 import { useProcessos } from '../contexts/ProcessosContext'
@@ -26,6 +28,71 @@ const colunasDesembaraco: ColunaTabela[] = [
 export function Desembaraco() {
   const { getProcessosDesembaraco } = useProcessos()
   const baseProcessos = getProcessosDesembaraco()
+  const [filtroResumo, setFiltroResumo] = useState<FiltroResumoPagina>('todos')
+  const [plantaFiltro, setPlantaFiltro] = useState('')
+
+  function handleMudarFiltro(filtro: FiltroResumoPagina, plantaNome?: string) {
+    setFiltroResumo(filtro)
+    setPlantaFiltro(filtro === 'planta_principal' && plantaNome ? plantaNome : '')
+  }
+
+  const paineis = useMemo(() => {
+    return mockDesembaracoMetricas
+      .filter((metrica) => [2, 3, 4, 5, 6, 7, 8, 9].includes(metrica.id))
+      .map((metrica) => {
+        let dadosFiltrados: ProcessoImportacao[] = baseProcessos
+
+        if (metrica.id === 10) {
+          dadosFiltrados = baseProcessos.filter(
+            (processo) => processo.possui_li === false,
+          )
+        }
+        if (metrica.id === 11) {
+          dadosFiltrados = baseProcessos.filter(
+            (processo) => processo.possui_li === true,
+          )
+        }
+
+        const abertos = calcularProcessos(
+          dadosFiltrados,
+          metrica.dataInicio,
+          metrica.dataFim,
+          metrica.slaPorModal,
+          metrica.calendarioPorModal,
+        )
+        const concluidos = calcularProcessosHistorico(
+          dadosFiltrados,
+          metrica.dataInicio,
+          metrica.dataFim,
+          metrica.slaPorModal,
+          metrica.calendarioPorModal,
+        )
+        const configuracao: ConfiguracaoControle = {
+          titulo: metrica.titulo,
+          dataInicio: metrica.dataInicio,
+          dataFim: metrica.dataFim,
+          colunas: colunasDesembaraco,
+          slaPorModal: metrica.slaPorModal,
+          tipoPrazo:
+            metrica.unidadePrazoPorModal.Aéreo === 'dias corridos'
+              ? 'Dias corridos'
+              : 'Dias úteis (seg-sex)',
+        }
+        return { id: metrica.id, titulo: metrica.titulo, abertos, concluidos, configuracao }
+      })
+  }, [baseProcessos])
+
+  const paineisVisiveis =
+    filtroResumo === 'em_aberto'
+      ? paineis.filter((p) => p.abertos.length > 0)
+      : paineis
+
+  const modoExterno =
+    filtroResumo === 'concluidos'
+      ? 'historico'
+      : filtroResumo === 'em_aberto'
+      ? 'aberto'
+      : null
 
   return (
     <div className="space-y-6">
@@ -40,62 +107,22 @@ export function Desembaraco() {
         </p>
       </div>
 
-      {mockDesembaracoMetricas
-        .filter((metrica) => [2, 3, 4, 5, 6, 7, 8, 9].includes(metrica.id))
-        .map((metrica) => {
-          let dadosFiltrados: ProcessoImportacao[] = baseProcessos
+      <ResumoExecutivoPagina
+        metricas={paineis}
+        filtroAtivo={filtroResumo}
+        onMudarFiltro={handleMudarFiltro}
+      />
 
-          // Indicador 10: somente processos sem LI.
-          if (metrica.id === 10) {
-            dadosFiltrados = baseProcessos.filter(
-              (processo) => processo.possui_li === false,
-            )
-          }
-
-          // Indicador 11: somente processos com LI.
-          if (metrica.id === 11) {
-            dadosFiltrados = baseProcessos.filter(
-              (processo) => processo.possui_li === true,
-            )
-          }
-
-          const dadosCalculados = calcularProcessos(
-            dadosFiltrados,
-            metrica.dataInicio,
-            metrica.dataFim,
-            metrica.slaPorModal,
-            metrica.calendarioPorModal,
-          )
-
-          const dadosHistorico = calcularProcessosHistorico(
-            dadosFiltrados,
-            metrica.dataInicio,
-            metrica.dataFim,
-            metrica.slaPorModal,
-            metrica.calendarioPorModal,
-          )
-
-          const configuracao: ConfiguracaoControle = {
-            titulo: metrica.titulo,
-            dataInicio: metrica.dataInicio,
-            dataFim: metrica.dataFim,
-            colunas: colunasDesembaraco,
-            slaPorModal: metrica.slaPorModal,
-            tipoPrazo:
-              metrica.unidadePrazoPorModal.Aéreo === 'dias corridos'
-                ? 'Dias corridos'
-                : 'Dias úteis (seg-sex)',
-          }
-
-          return (
-            <ControleOperacional
-              key={metrica.id}
-              dados={dadosCalculados}
-              dadosHistorico={dadosHistorico}
-              configuracao={configuracao}
-            />
-          )
-        })}
+      {paineisVisiveis.map((painel) => (
+        <ControleOperacional
+          key={painel.id}
+          dados={painel.abertos}
+          dadosHistorico={painel.concluidos}
+          configuracao={painel.configuracao}
+          modoExterno={modoExterno}
+          plantaExterna={plantaFiltro}
+        />
+      ))}
     </div>
   )
 }

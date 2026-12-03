@@ -82,7 +82,7 @@ export function TabelaProcessos({
   const colunasVisiveis = useMemo<ColunaTabela[]>(() => {
     const lista: ColunaTabela[] = [
       { chave: 'referencia_cliente', titulo: 'Ref. Cliente' },
-      { chave: 'numero_processo', titulo: 'Embarque EASY / ISI' },
+      { chave: 'numero_processo', titulo: 'Embarque EASY' },
       { chave: 'status', titulo: 'Status' },
       { chave: 'planta', titulo: 'Planta' },
       { chave: 'exportador', titulo: 'Exportador' },
@@ -191,6 +191,7 @@ export function TabelaProcessos({
     'responsavel',
     'planta',
     'exportador',
+    'etapa_resumo' as keyof ProcessoComPrazo,
   ])
 
   return (

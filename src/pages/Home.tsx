@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import {
   ChartNoAxesCombined,
   PackageCheck,
@@ -5,7 +6,13 @@ import {
   Container,
   Warehouse,
   ArrowRight,
+  Activity,
+  CheckCircle2,
+  Building2,
+  Layers,
 } from 'lucide-react'
+import { useProcessos } from '../contexts/ProcessosContext'
+import { isProcessoFinalizadoOuCancelado } from '../utils/calcularStatus'
 
 type HomeProps = {
   onMudarPagina?: (pagina: string) => void
@@ -20,6 +27,20 @@ const atalhos = [
 ]
 
 function Home({ onMudarPagina }: HomeProps) {
+  const { processos } = useProcessos()
+
+  const kpis = useMemo(() => {
+    const total = processos.length
+    const concluidos = processos.filter((p) =>
+      isProcessoFinalizadoOuCancelado(p.status),
+    ).length
+    const ativos = Math.max(0, total - concluidos)
+    const plantas = new Set(
+      processos.map((p) => p.planta?.trim()).filter((p) => p && p !== 'Não informada'),
+    ).size
+    return { total, concluidos, ativos, plantas }
+  }, [processos])
+
   return (
     <main className="relative flex min-h-[calc(100vh-96px)] w-full overflow-hidden bg-white transition-colors duration-200 dark:bg-[#081C38]">
       {/* Painel azul Pibernat */}
@@ -27,32 +48,71 @@ function Home({ onMudarPagina }: HomeProps) {
         className="
           relative z-10 flex w-[68%] flex-col justify-between
           bg-gradient-to-br from-[#07519A] via-[#064585] to-[#042F5C]
-          px-[8%] py-14
+          px-[7%] py-10
           rounded-br-[32%_100%]
           shadow-[12px_5px_24px_rgba(7,81,154,0.28)]
           max-md:w-full
           max-md:rounded-br-[45%_20%]
           max-md:px-6
-          max-md:py-10
+          max-md:py-8
         "
       >
-        <div className="my-auto space-y-6">
+        <div className="my-auto space-y-5">
           <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-[#BFDBFE]">
-            Pibernat Logística • Operação Eurofarma
+            Pibernat Logística • Torre de Controle Eurofarma
           </div>
 
-          <h1 className="flex flex-col text-[clamp(40px,5vw,64px)] font-extrabold leading-[1.05] tracking-[-1.5px] text-white">
+          <h1 className="flex flex-col text-[clamp(36px,4.6vw,58px)] font-extrabold leading-[1.05] tracking-[-1.5px] text-white">
             <span>Dashboard</span>
             <span className="text-[#91A9E6]">Importação</span>
           </h1>
 
-          <p className="max-w-lg text-sm leading-relaxed text-blue-100/90 sm:text-base">
+          <p className="max-w-lg text-sm leading-relaxed text-blue-100/90">
             Farol operacional em tempo real com monitoramento de SLAs por modal,
             etapas aduaneiras, devolução de containers e vencimento de armazenagem.
           </p>
 
+          {/* Resumo ao vivo da Torre de Controle */}
+          <div className="grid max-w-2xl grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 backdrop-blur-xs">
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-blue-200">
+                <Layers size={12} /> Total Base
+              </div>
+              <div className="mt-1 text-xl font-extrabold text-white">
+                {kpis.total || '—'}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 backdrop-blur-xs">
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-amber-200">
+                <Activity size={12} /> Em Andamento
+              </div>
+              <div className="mt-1 text-xl font-extrabold text-white">
+                {kpis.total ? kpis.ativos : '—'}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 backdrop-blur-xs">
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-200">
+                <CheckCircle2 size={12} /> Concluídos
+              </div>
+              <div className="mt-1 text-xl font-extrabold text-white">
+                {kpis.total ? kpis.concluidos : '—'}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 backdrop-blur-xs">
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-blue-200">
+                <Building2 size={12} /> Plantas
+              </div>
+              <div className="mt-1 text-xl font-extrabold text-white">
+                {kpis.total ? kpis.plantas : '—'}
+              </div>
+            </div>
+          </div>
+
           {onMudarPagina && (
-            <div className="grid max-w-2xl grid-cols-1 gap-2.5 pt-2 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid max-w-2xl grid-cols-1 gap-2.5 pt-1 sm:grid-cols-2 lg:grid-cols-3">
               {atalhos.map((item) => {
                 const Icon = item.icone
                 return (
@@ -80,8 +140,8 @@ function Home({ onMudarPagina }: HomeProps) {
           )}
         </div>
 
-        <p className="mt-8 text-sm font-semibold tracking-wide text-blue-100/80">
-          BI de Gerenciamento | Importação
+        <p className="mt-6 text-xs font-semibold tracking-wide text-blue-100/80">
+          BI de Gerenciamento | Importação • Integrado em tempo real com BigQuery
         </p>
       </section>
 
