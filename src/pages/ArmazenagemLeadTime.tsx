@@ -29,12 +29,12 @@ export function ArmazenagemLeadTime() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold text-white">
+      <div className="border-l-4 border-[#07519A] pl-4 dark:border-[#60A5FA]">
+        <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
           Armazenagem e Lead Time
         </h1>
 
-        <p className="mt-1 text-sm text-gray-400">
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           Acompanhamento dos prazos de armazenagem nos recintos
           alfandegados e do lead time total dos produtos importados.
         </p>
@@ -68,11 +68,8 @@ export function ArmazenagemLeadTime() {
         return (
           <div key={metrica.id} className="space-y-2">
             {metrica.titulo === 'VENCIMENTO DE ARMAZENAGEM' && (
-              <p className="rounded-lg border border-yellow-400/20 bg-yellow-400/10 px-4 py-3 text-sm text-yellow-400">
-                <strong>Atenção:</strong> Este indicador considera os vencimentos
-                de armazenagem registrados na base. É necessário validar se os
-                processos que já tiveram saída do recinto devem continuar sendo
-                considerados como vencidos.
+              <p className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-medium text-[#07519A] dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-300">
+                <strong>Regra aplicada:</strong> Monitora apenas processos ativos com data de vencimento de armazenagem preenchida e sem saída do recinto registrada.
               </p>
             )}
 

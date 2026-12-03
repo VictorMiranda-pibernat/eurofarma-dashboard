@@ -146,6 +146,47 @@ export function classificarPrazoPorHoras(
   return 'Atraso'
 }
 
+export function isProcessoFinalizadoOuCancelado(
+  status: string | null | undefined,
+): boolean {
+  if (!status) return false
+
+  const normalizado = status
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+
+  return (
+    normalizado.includes('importacao concluida') ||
+    normalizado.includes('processo finalizado') ||
+    normalizado.includes('processo cancelado') ||
+    normalizado === 'finalizado' ||
+    normalizado === 'cancelado'
+  )
+}
+
+export function formatarDataExibicao(
+  valor: string | null | undefined,
+): string {
+  if (!valor || !valor.trim()) return '-'
+
+  const data = converterData(valor)
+  if (!data) return valor
+
+  const dia = String(data.getDate()).padStart(2, '0')
+  const mes = String(data.getMonth() + 1).padStart(2, '0')
+  const ano = data.getFullYear()
+  const hora = data.getHours()
+  const minuto = data.getMinutes()
+
+  if (hora === 0 && minuto === 0) {
+    return `${dia}/${mes}/${ano}`
+  }
+
+  return `${dia}/${mes}/${ano} ${String(hora).padStart(2, '0')}:${String(minuto).padStart(2, '0')}`
+}
+
 export function calcularProcessos(
   dados: ProcessoImportacao[],
   dataInicio: keyof ProcessoImportacao,
@@ -155,6 +196,10 @@ export function calcularProcessos(
 ): ProcessoComPrazo[] {
   return dados
     .filter((processo) => {
+      if (isProcessoFinalizadoOuCancelado(processo.status)) {
+        return false
+      }
+
       const inicio = processo[dataInicio] as string | null
       const fim = processo[dataFim] as string | null
 
@@ -211,44 +256,54 @@ export function calcularVencimentoArmazenagem(
   const hoje = new Date()
   hoje.setHours(0, 0, 0, 0)
 
-  return dados.map((processo) => {
-    const vencimento = converterData(
-      processo.data_vencimento_armazenagem ?? null,
-    )
-    const modal = identificarModal(processo.modal)
-
-    let horas = 0
-    let dias = 0
-    let farol: StatusPrazo = 'Pendente'
-
-    if (vencimento && modal) {
-      vencimento.setHours(0, 0, 0, 0)
-
-      const diferencaMs = vencimento.getTime() - hoje.getTime()
-      dias = Number((diferencaMs / (1000 * 60 * 60 * 24)).toFixed(2))
-      horas = Number((dias * 24).toFixed(2))
-
-      const faixas = slaPorModal[modal]
-      const { verdeAteHoras, atencaoAteHoras, alertaAteHoras } = faixas
-
-      if (dias < 0) {
-        farol = 'Atraso'
-      } else if (horas <= verdeAteHoras) {
-        farol = 'Alerta'
-      } else if (horas <= atencaoAteHoras) {
-        farol = 'Atenção'
-      } else if (horas <= alertaAteHoras) {
-        farol = 'Alerta'
-      } else {
-        farol = 'Dentro do Prazo'
+  return dados
+    .filter((processo) => {
+      if (isProcessoFinalizadoOuCancelado(processo.status)) {
+        return false
       }
-    }
+      if (processo.data_saida_recinto?.trim()) {
+        return false
+      }
+      return Boolean(processo.data_vencimento_armazenagem?.trim())
+    })
+    .map((processo) => {
+      const vencimento = converterData(
+        processo.data_vencimento_armazenagem ?? null,
+      )
+      const modal = identificarModal(processo.modal)
 
-    return {
-      ...processo,
-      horas,
-      dias,
-      farol,
-    }
-  })
+      let horas = 0
+      let dias = 0
+      let farol: StatusPrazo = 'Pendente'
+
+      if (vencimento && modal) {
+        vencimento.setHours(0, 0, 0, 0)
+
+        const diferencaMs = vencimento.getTime() - hoje.getTime()
+        dias = Number((diferencaMs / (1000 * 60 * 60 * 24)).toFixed(2))
+        horas = Number((dias * 24).toFixed(2))
+
+        const faixas = slaPorModal[modal]
+        const { verdeAteHoras, atencaoAteHoras, alertaAteHoras } = faixas
+
+        if (dias < 0) {
+          farol = 'Atraso'
+        } else if (horas <= verdeAteHoras) {
+          farol = 'Alerta'
+        } else if (horas <= atencaoAteHoras) {
+          farol = 'Atenção'
+        } else if (horas <= alertaAteHoras) {
+          farol = 'Alerta'
+        } else {
+          farol = 'Dentro do Prazo'
+        }
+      }
+
+      return {
+        ...processo,
+        horas,
+        dias,
+        farol,
+      }
+    })
 }

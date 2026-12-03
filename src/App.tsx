@@ -8,22 +8,25 @@ import { Logistica } from './pages/Logistica'
 import { GestaoContainers } from './pages/GestaoContainers'
 import { ArmazenagemLeadTime } from './pages/ArmazenagemLeadTime'
 import { ProcessosProvider } from './contexts/ProcessosContext'
+import { ThemeProvider } from './contexts/ThemeContext'
 
 function App() {
   const [paginaAtiva, setPaginaAtiva] = useState('Home')
 
   return (
-    <ProcessosProvider>
-      <Layout paginaAtiva={paginaAtiva} onMudarPagina={setPaginaAtiva}>
-        {paginaAtiva === 'Home' && <Home />}
-        {paginaAtiva === 'Prontidão' && <Prontidao />}
-        {paginaAtiva === 'Indicadores' && <Indicadores />}
-        {paginaAtiva === 'Desembaraço' && <Desembaraco />}
-        {paginaAtiva === 'Logística e Entregas' && <Logistica />}
-        {paginaAtiva === 'Gestão de Containers' && <GestaoContainers />}
-        {paginaAtiva === 'Armazenagem e Lead Time' && <ArmazenagemLeadTime />}
-      </Layout>
-    </ProcessosProvider>
+    <ThemeProvider>
+      <ProcessosProvider>
+        <Layout paginaAtiva={paginaAtiva} onMudarPagina={setPaginaAtiva}>
+          {paginaAtiva === 'Home' && <Home onMudarPagina={setPaginaAtiva} />}
+          {paginaAtiva === 'Prontidão' && <Prontidao />}
+          {paginaAtiva === 'Indicadores' && <Indicadores />}
+          {paginaAtiva === 'Desembaraço' && <Desembaraco />}
+          {paginaAtiva === 'Logística e Entregas' && <Logistica />}
+          {paginaAtiva === 'Gestão de Containers' && <GestaoContainers />}
+          {paginaAtiva === 'Armazenagem e Lead Time' && <ArmazenagemLeadTime />}
+        </Layout>
+      </ProcessosProvider>
+    </ThemeProvider>
   )
 }
 

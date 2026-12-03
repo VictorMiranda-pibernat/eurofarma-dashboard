@@ -3,7 +3,7 @@ import { RefreshCw } from 'lucide-react'
 
 import { Indicador } from './Indicador'
 import { GraficoStatus } from './GraficoStatus'
-import { TabelaProcessos } from './TabelaProcessos'
+import { TabelaProcessos, rotulosDatas } from './TabelaProcessos'
 
 import type {
   ProcessoComPrazo,
@@ -29,35 +29,41 @@ export function ControleOperacional({
   const [responsavel, setResponsavel] = useState('')
   const [situacaoPrazo, setSituacaoPrazo] = useState('')
 
+  const dadosSemSituacao = useMemo(() => {
+    return dados.filter(
+      (processo) =>
+        (!planta || normalizarTexto(processo.planta) === planta) &&
+        (!modal || normalizarTexto(processo.modal) === modal) &&
+        (!categoria || normalizarTexto(processo.categoria) === categoria) &&
+        (!responsavel || normalizarTexto(processo.responsavel) === responsavel),
+    )
+  }, [dados, planta, modal, categoria, responsavel])
+
   const dadosFiltrados = useMemo(() => {
-    return dados.filter((processo) => (
-      (!planta || normalizarTexto(processo.planta) === planta) &&
-      (!modal || normalizarTexto(processo.modal) === modal) &&
-      (!categoria || normalizarTexto(processo.categoria) === categoria) &&
-      (!responsavel || normalizarTexto(processo.responsavel) === responsavel) &&
-      (
+    return dadosSemSituacao.filter(
+      (processo) =>
         !situacaoPrazo ||
-        (situacaoPrazo === 'Prazo' &&
-          processo.farol === 'Dentro do Prazo') ||
-        (situacaoPrazo === 'Atraso' &&
-          processo.farol === 'Atraso') ||
-        (situacaoPrazo === 'Alerta' &&
-          (processo.farol === 'Atenção' ||
-            processo.farol === 'Alerta')) ||
-        (situacaoPrazo === 'Pendente' &&
-          processo.farol === 'Pendente')
-      )
-    ))
-  }, [dados, planta, modal, categoria, responsavel, situacaoPrazo])
+        (situacaoPrazo === 'Prazo' && processo.farol === 'Dentro do Prazo') ||
+        (situacaoPrazo === 'Atencao' && processo.farol === 'Atenção') ||
+        (situacaoPrazo === 'Alerta' && processo.farol === 'Alerta') ||
+        (situacaoPrazo === 'Atraso' && processo.farol === 'Atraso') ||
+        (situacaoPrazo === 'Pendente' && processo.farol === 'Pendente'),
+    )
+  }, [dadosSemSituacao, situacaoPrazo])
 
   const quantidade = (status: string) =>
-    dadosFiltrados.filter((item) => item.farol === status).length
+    dadosSemSituacao.filter((item) => item.farol === status).length
 
   function limparFiltros() {
     setPlanta('')
     setModal('')
     setCategoria('')
     setResponsavel('')
+    setSituacaoPrazo('')
+  }
+
+  function alternarSituacao(novaSituacao: string) {
+    setSituacaoPrazo((prev) => (prev === novaSituacao ? '' : novaSituacao))
   }
 
   const opcoes = {
@@ -68,20 +74,30 @@ export function ControleOperacional({
   }
 
   const classesSelect =
-    'w-full rounded-lg border border-[#343640] bg-[#252731] px-3 py-3 text-sm text-gray-200 outline-none focus:border-blue-500'
+    'w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-medium text-slate-700 outline-none transition focus:border-[#07519A] dark:border-[#26334D] dark:bg-[#0F172A] dark:text-slate-200 dark:focus:border-[#60A5FA]'
+
+  const labelInicio = rotulosDatas[configuracao.dataInicio] ?? String(configuracao.dataInicio)
+  const labelFim = rotulosDatas[configuracao.dataFim] ?? String(configuracao.dataFim)
 
   return (
-    <section className="rounded-xl border border-[#343640] bg-[#15171E] p-5">
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-colors duration-200 dark:border-[#1E293B] dark:bg-[#151D2F]">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-[#1E293B]">
+        <div className="flex items-center gap-3">
+          <span className="h-6 w-1.5 rounded-full bg-[#07519A] dark:bg-[#60A5FA]" />
+          <h2 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg dark:text-white">
+            {configuracao.titulo}
+          </h2>
+        </div>
 
-      <h2 className="mb-5 text-xl font-semibold text-white">
-        {configuracao.titulo}
-      </h2>
+        <span className="rounded-md bg-blue-50 px-2.5 py-1 text-[11px] font-medium text-[#07519A] dark:bg-[#0F172A] dark:text-[#93C5FD]">
+          Referência: {labelInicio} → {labelFim}
+        </span>
+      </div>
 
       {/* Filtros locais */}
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-
+      <div className="mb-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
         <select
-          className={classesSelect + ' flex-1'}
+          className={classesSelect}
           value={planta}
           onChange={(e) => setPlanta(e.target.value)}
         >
@@ -92,7 +108,7 @@ export function ControleOperacional({
         </select>
 
         <select
-          className={classesSelect + ' flex-1'}
+          className={classesSelect}
           value={modal}
           onChange={(e) => setModal(e.target.value)}
         >
@@ -103,7 +119,7 @@ export function ControleOperacional({
         </select>
 
         <select
-          className={classesSelect + ' flex-1'}
+          className={classesSelect}
           value={categoria}
           onChange={(e) => setCategoria(e.target.value)}
         >
@@ -114,7 +130,7 @@ export function ControleOperacional({
         </select>
 
         <select
-          className={classesSelect + ' flex-1'}
+          className={classesSelect}
           value={responsavel}
           onChange={(e) => setResponsavel(e.target.value)}
         >
@@ -125,63 +141,87 @@ export function ControleOperacional({
         </select>
 
         <select
-          className={classesSelect + ' flex-1'}
+          className={classesSelect}
           value={situacaoPrazo}
           onChange={(e) => setSituacaoPrazo(e.target.value)}
         >
           <option value="">Todas as situações</option>
-          <option value="Prazo">Prazo</option>
-          <option value="Atraso">Atraso</option>
+          <option value="Prazo">Dentro do Prazo</option>
+          <option value="Atencao">Atenção</option>
           <option value="Alerta">Alerta</option>
+          <option value="Atraso">Atraso</option>
           <option value="Pendente">Pendente</option>
         </select>
 
         <button
           onClick={limparFiltros}
-          title="Limpar filtros"
-          className="rounded-lg border border-[#41434D] bg-[#252731] p-3 text-gray-300 hover:bg-[#343640]"
+          title="Limpar todos os filtros"
+          className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-[#07519A] dark:border-[#26334D] dark:bg-[#0F172A] dark:text-slate-300 dark:hover:bg-[#1E293B]"
         >
-          <RefreshCw size={17} />
+          <RefreshCw size={14} />
+          <span>Limpar</span>
         </button>
       </div>
 
-      {/* Indicadores e gráfico */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-
-        <div className="grid grid-cols-2 gap-x-6 gap-y-7 lg:col-span-2">
+      {/* Indicadores clicáveis e gráfico */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:col-span-2">
           <Indicador
             titulo="Total de processos"
-            valor={dadosFiltrados.length}
+            valor={dadosSemSituacao.length}
+            borda="border-l-[#07519A]"
+            ativo={situacaoPrazo === ''}
+            onClick={() => setSituacaoPrazo('')}
           />
 
           <Indicador
             titulo="Dentro do Prazo"
             valor={quantidade('Dentro do Prazo')}
-            cor="text-green-400"
+            totalBase={dadosSemSituacao.length}
+            cor="text-emerald-600 dark:text-emerald-400"
+            borda="border-l-emerald-500"
+            ativo={situacaoPrazo === 'Prazo'}
+            onClick={() => alternarSituacao('Prazo')}
           />
 
           <Indicador
             titulo="Atenção"
             valor={quantidade('Atenção')}
-            cor="text-yellow-400"
+            totalBase={dadosSemSituacao.length}
+            cor="text-amber-600 dark:text-amber-400"
+            borda="border-l-amber-500"
+            ativo={situacaoPrazo === 'Atencao'}
+            onClick={() => alternarSituacao('Atencao')}
           />
 
           <Indicador
             titulo="Alerta"
             valor={quantidade('Alerta')}
-            cor="text-orange-400"
+            totalBase={dadosSemSituacao.length}
+            cor="text-orange-600 dark:text-orange-400"
+            borda="border-l-orange-500"
+            ativo={situacaoPrazo === 'Alerta'}
+            onClick={() => alternarSituacao('Alerta')}
           />
 
           <Indicador
             titulo="Atrasados"
             valor={quantidade('Atraso')}
-            cor="text-red-400"
+            totalBase={dadosSemSituacao.length}
+            cor="text-red-600 dark:text-red-400"
+            borda="border-l-red-500"
+            ativo={situacaoPrazo === 'Atraso'}
+            onClick={() => alternarSituacao('Atraso')}
           />
 
           <Indicador
             titulo="Pendentes"
             valor={quantidade('Pendente')}
-            cor="text-gray-400"
+            totalBase={dadosSemSituacao.length}
+            cor="text-slate-600 dark:text-slate-400"
+            borda="border-l-slate-400"
+            ativo={situacaoPrazo === 'Pendente'}
+            onClick={() => alternarSituacao('Pendente')}
           />
         </div>
 
@@ -191,8 +231,9 @@ export function ControleOperacional({
       <TabelaProcessos
         dados={dadosFiltrados}
         colunas={configuracao.colunas}
+        dataInicio={configuracao.dataInicio}
+        dataFim={configuracao.dataFim}
       />
-
     </section>
   )
 }

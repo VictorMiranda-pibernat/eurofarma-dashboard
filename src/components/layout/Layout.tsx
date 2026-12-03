@@ -12,8 +12,10 @@ export function Layout({
   onMudarPagina,
   children,
 }: LayoutProps) {
+  const isHome = paginaAtiva === 'Home'
+
   return (
-    <div className="min-h-screen w-full bg-[#101116] text-white">
+    <div className="min-h-screen w-full bg-[#F1F5F9] text-slate-900 transition-colors duration-200 dark:bg-[#0B1120] dark:text-slate-100">
       {/* Menu superior */}
       <Navbar
         paginaAtiva={paginaAtiva}
@@ -21,7 +23,7 @@ export function Layout({
       />
 
       {/* Conteúdo da página */}
-      <main className="w-full px-6 py-5">
+      <main className={isHome ? 'w-full' : 'mx-auto w-full max-w-[1600px] px-6 py-6'}>
         {children}
       </main>
     </div>

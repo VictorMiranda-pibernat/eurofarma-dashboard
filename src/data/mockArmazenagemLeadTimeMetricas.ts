@@ -54,7 +54,7 @@ export const mockArmazenagemLeadTimeMetricas: ConfiguracaoMetrica[] = [
     id: 1,
     titulo: 'VENCIMENTO DE ARMAZENAGEM',
 
-    dataInicio: 'data_entrada_recinto',
+    dataInicio: 'data_vencimento_armazenagem',
     dataFim: 'data_saida_recinto',
 
     slaPorModal: criarSla(

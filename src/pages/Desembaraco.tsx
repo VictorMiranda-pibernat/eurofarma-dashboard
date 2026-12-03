@@ -29,12 +29,12 @@ export function Desembaraco() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold text-white">
+      <div className="border-l-4 border-[#07519A] pl-4 dark:border-[#60A5FA]">
+        <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
           Desembaraço
         </h1>
 
-        <p className="mt-1 text-sm text-gray-400">
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           Acompanhamento dos prazos de chegada, desembaraço aduaneiro
           e liberação dos processos de importação.
         </p>
