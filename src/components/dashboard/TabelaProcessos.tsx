@@ -191,6 +191,7 @@ export function TabelaProcessos({
     'responsavel',
     'planta',
     'exportador',
+    'etapa_resumo' as keyof ProcessoComPrazo,
   ])
 
   return (

@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import {
   CheckCircle2,
   AlertTriangle,
@@ -6,8 +6,11 @@ import {
   Sparkles,
   TrendingUp,
   X,
+  Table2,
 } from 'lucide-react'
-import type { ProcessoComPrazo } from '../../types/controle'
+import type { ColunaTabela, ProcessoComPrazo } from '../../types/controle'
+import { TabelaProcessos } from './TabelaProcessos'
+import { ProcessoDetalhesModal } from './ProcessoDetalhesModal'
 
 export type ResumoMetricaItem = {
   titulo: string
@@ -20,6 +23,10 @@ export type FiltroResumoPagina =
   | 'concluidos'
   | 'em_aberto'
   | 'planta_principal'
+
+type ProcessoComEtapa = ProcessoComPrazo & {
+  etapa_resumo: string
+}
 
 type ResumoExecutivoPaginaProps = {
   metricas: ResumoMetricaItem[]
@@ -37,23 +44,39 @@ function calcularMediana(valores: number[]): number | null {
   return ordenados[meio]
 }
 
+const colunasConsolidado: ColunaTabela[] = [
+  { chave: 'etapa_resumo' as keyof ProcessoComPrazo, titulo: 'Etapa / Métrica' },
+  { chave: 'dias', titulo: 'Dias' },
+  { chave: 'farol', titulo: 'Farol' },
+]
+
 export function ResumoExecutivoPagina({
   metricas,
   filtroAtivo,
   onMudarFiltro,
 }: ResumoExecutivoPaginaProps) {
-  const resumo = useMemo(() => {
-    const todosAbertos = metricas.flatMap((m) => m.abertos)
-    const todosConcluidos = metricas.flatMap((m) => m.concluidos)
+  const [painelTabelaAberto, setPainelTabelaAberto] = useState<
+    'em_aberto' | 'concluidos' | 'tempo' | 'planta_principal' | null
+  >(null)
+  const [processoSelecionado, setProcessoSelecionado] =
+    useState<ProcessoComPrazo | null>(null)
 
-    const totalAbertos = todosAbertos.length
-    const atrasadosAbertos = todosAbertos.filter((p) => p.farol === 'Atraso').length
-    const alertaAbertos = todosAbertos.filter(
+  const resumo = useMemo(() => {
+    const abertosComEtapa: ProcessoComEtapa[] = metricas.flatMap((m) =>
+      m.abertos.map((p) => ({ ...p, etapa_resumo: m.titulo })),
+    )
+    const concluidosComEtapa: ProcessoComEtapa[] = metricas.flatMap((m) =>
+      m.concluidos.map((p) => ({ ...p, etapa_resumo: m.titulo })),
+    )
+
+    const totalAbertos = abertosComEtapa.length
+    const atrasadosAbertos = abertosComEtapa.filter((p) => p.farol === 'Atraso').length
+    const alertaAbertos = abertosComEtapa.filter(
       (p) => p.farol === 'Atenção' || p.farol === 'Alerta',
     ).length
 
-    const totalConcluidos = todosConcluidos.length
-    const noPrazoConcluidos = todosConcluidos.filter(
+    const totalConcluidos = concluidosComEtapa.length
+    const noPrazoConcluidos = concluidosComEtapa.filter(
       (p) => p.farol === 'Dentro do Prazo',
     ).length
     const taxaSla =
@@ -61,16 +84,15 @@ export function ResumoExecutivoPagina({
         ? Math.round((noPrazoConcluidos / totalConcluidos) * 100)
         : null
 
-    // Usa mediana (imune a erros de digitação de datas extremas na base)
-    const diasValidos = todosConcluidos
+    const diasValidos = concluidosComEtapa
       .map((p) => Number(p.dias))
       .filter((d) => !Number.isNaN(d) && d >= 0 && d <= 365)
     const medianaDias = calcularMediana(diasValidos)
     const tempoTipicoDias = medianaDias !== null ? medianaDias.toFixed(1) : null
 
-    // Planta com maior volume na etapa
     const mapaPlantas = new Map<string, number>()
-    const baseAnalise = todosAbertos.length > 0 ? todosAbertos : todosConcluidos
+    const baseAnalise =
+      abertosComEtapa.length > 0 ? abertosComEtapa : concluidosComEtapa
     for (const p of baseAnalise) {
       const planta = p.planta?.trim()
       if (planta && planta !== 'Não informada') {
@@ -84,9 +106,8 @@ export function ResumoExecutivoPagina({
       }
     }
 
-    // Modal predominante nos atrasos
     const mapaModais = new Map<string, number>()
-    const baseAtrasos = todosAbertos.filter((p) => p.farol === 'Atraso')
+    const baseAtrasos = abertosComEtapa.filter((p) => p.farol === 'Atraso')
     for (const p of baseAtrasos.length > 0 ? baseAtrasos : baseAnalise) {
       const modal = p.modal?.trim()
       if (modal && modal !== 'Não informado') {
@@ -103,14 +124,14 @@ export function ResumoExecutivoPagina({
     const insights: string[] = []
     if (taxaSla !== null) {
       insights.push(
-        `${taxaSla}% das entregas desta frente cumpriram o prazo de SLA.`,
+        `Consolidado de todas as ${metricas.length} etapas da página: ${taxaSla}% das entregas cumpriram o SLA.`,
       )
     }
     if (totalAbertos === 0) {
       insights.push('Nenhuma pendência em aberto agora — fila 100% zerada.')
     } else if (atrasadosAbertos > 0) {
       insights.push(
-        `${atrasadosAbertos} pendência(s) em atraso${
+        `${atrasadosAbertos} pendência(s) em atraso somando todas as etapas${
           modalDestaque ? ` (maioria no modal ${modalDestaque.nome})` : ''
         }.`,
       )
@@ -125,6 +146,8 @@ export function ResumoExecutivoPagina({
     }
 
     return {
+      abertosComEtapa,
+      concluidosComEtapa,
       totalAbertos,
       atrasadosAbertos,
       alertaAbertos,
@@ -136,30 +159,72 @@ export function ResumoExecutivoPagina({
     }
   }, [metricas])
 
-  function alternar(alvo: FiltroResumoPagina) {
-    if (filtroAtivo === alvo) {
+  const dadosTabelaConsolidada = useMemo(() => {
+    if (!painelTabelaAberto) return []
+    if (painelTabelaAberto === 'em_aberto') return resumo.abertosComEtapa
+    if (painelTabelaAberto === 'concluidos' || painelTabelaAberto === 'tempo') {
+      return resumo.concluidosComEtapa
+    }
+    if (painelTabelaAberto === 'planta_principal' && resumo.plantaDestaque) {
+      const base =
+        resumo.abertosComEtapa.length > 0
+          ? resumo.abertosComEtapa
+          : resumo.concluidosComEtapa
+      return base.filter((p) => p.planta?.trim() === resumo.plantaDestaque?.nome)
+    }
+    return []
+  }, [painelTabelaAberto, resumo])
+
+  const tituloTabelaConsolidada =
+    painelTabelaAberto === 'em_aberto'
+      ? `Pendências em Aberto — Todas as ${metricas.length} etapas da página`
+      : painelTabelaAberto === 'concluidos'
+      ? `Concluídos (SLA) — Todas as ${metricas.length} etapas da página`
+      : painelTabelaAberto === 'tempo'
+      ? `Histórico de Tempo por Etapa (Mediana ${resumo.tempoTipicoDias ?? '-'}d)`
+      : painelTabelaAberto === 'planta_principal'
+      ? `Processos da Planta Líder: ${resumo.plantaDestaque?.nome ?? ''}`
+      : ''
+
+  function clicarCard(
+    card: 'em_aberto' | 'concluidos' | 'tempo' | 'planta_principal',
+    filtroAlvo: FiltroResumoPagina,
+  ) {
+    if (painelTabelaAberto === card) {
+      setPainelTabelaAberto(null)
       onMudarFiltro('todos')
     } else {
-      onMudarFiltro(alvo, resumo.plantaDestaque?.nome)
+      setPainelTabelaAberto(card)
+      onMudarFiltro(filtroAlvo, resumo.plantaDestaque?.nome)
     }
   }
 
   return (
     <div className="space-y-3">
+      {/* Cabeçalho explicando o escopo do resumo */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-blue-200/75">
+        <span>
+          Visão Consolidada da Página ({metricas.length} {metricas.length === 1 ? 'etapa' : 'etapas'} somadas)
+        </span>
+        <span className="font-normal normal-case text-slate-400 dark:text-blue-300/70">
+          Clique em qualquer card abaixo para abrir a tabela consolidada e filtrar os gráficos
+        </span>
+      </div>
+
       {/* Cards executivos interativos */}
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
         <button
           type="button"
-          onClick={() => alternar('concluidos')}
+          onClick={() => clicarCard('concluidos', 'concluidos')}
           className={`rounded-2xl border p-4 text-left shadow-xs transition ${
-            filtroAtivo === 'concluidos'
+            painelTabelaAberto === 'concluidos' || filtroAtivo === 'concluidos'
               ? 'border-[#07519A] bg-blue-50/80 ring-2 ring-[#07519A]/40 dark:border-[#60A5FA] dark:bg-[#133866] dark:ring-[#60A5FA]/40'
               : 'border-slate-200 bg-white hover:border-[#07519A]/40 dark:border-[#1B4478] dark:bg-[#0E294D] dark:hover:border-[#60A5FA]/50'
           }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-blue-200/75">
-              SLA Atingido (Concluídos)
+              SLA Atingido (Todas Etapas)
             </span>
             <CheckCircle2 size={16} className="text-emerald-500" />
           </div>
@@ -168,7 +233,7 @@ export function ResumoExecutivoPagina({
               {resumo.taxaSla !== null ? `${resumo.taxaSla}%` : '—'}
             </span>
             <span className="text-xs text-slate-500 dark:text-blue-200/70">
-              em {metricas.length} etapa(s)
+              ({resumo.totalConcluidos} registros)
             </span>
           </div>
           {resumo.taxaSla !== null && (
@@ -179,23 +244,24 @@ export function ResumoExecutivoPagina({
               />
             </div>
           )}
-          <span className="mt-2 block text-[10px] font-medium text-[#07519A] dark:text-[#93C5FD]">
-            {filtroAtivo === 'concluidos' ? 'Filtro ativo (clique para limpar)' : 'Clique para focar nos concluídos'}
+          <span className="mt-2 inline-flex items-center gap-1 text-[10px] font-medium text-[#07519A] dark:text-[#93C5FD]">
+            <Table2 size={11} />
+            {painelTabelaAberto === 'concluidos' ? 'Ocultar tabela consolidada' : 'Clique para abrir tabela'}
           </span>
         </button>
 
         <button
           type="button"
-          onClick={() => alternar('em_aberto')}
+          onClick={() => clicarCard('em_aberto', 'em_aberto')}
           className={`rounded-2xl border p-4 text-left shadow-xs transition ${
-            filtroAtivo === 'em_aberto'
+            painelTabelaAberto === 'em_aberto' || filtroAtivo === 'em_aberto'
               ? 'border-[#07519A] bg-blue-50/80 ring-2 ring-[#07519A]/40 dark:border-[#60A5FA] dark:bg-[#133866] dark:ring-[#60A5FA]/40'
               : 'border-slate-200 bg-white hover:border-[#07519A]/40 dark:border-[#1B4478] dark:bg-[#0E294D] dark:hover:border-[#60A5FA]/50'
           }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-blue-200/75">
-              Pendências em Aberto
+              Pendências em Aberto (Total)
             </span>
             <AlertTriangle
               size={16}
@@ -214,15 +280,20 @@ export function ResumoExecutivoPagina({
                 : 'sem atrasos'}
             </span>
           </div>
-          <span className="mt-3 block text-[10px] font-medium text-[#07519A] dark:text-[#93C5FD]">
-            {filtroAtivo === 'em_aberto' ? 'Mostrando só etapas em aberto' : 'Clique para ver só o que está em aberto'}
+          <span className="mt-3 inline-flex items-center gap-1 text-[10px] font-medium text-[#07519A] dark:text-[#93C5FD]">
+            <Table2 size={11} />
+            {painelTabelaAberto === 'em_aberto' ? 'Ocultar tabela consolidada' : 'Clique para abrir tabela e filtrar'}
           </span>
         </button>
 
         <button
           type="button"
-          onClick={() => alternar('concluidos')}
-          className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-xs transition hover:border-[#07519A]/40 dark:border-[#1B4478] dark:bg-[#0E294D] dark:hover:border-[#60A5FA]/50"
+          onClick={() => clicarCard('tempo', 'concluidos')}
+          className={`rounded-2xl border p-4 text-left shadow-xs transition ${
+            painelTabelaAberto === 'tempo'
+              ? 'border-[#07519A] bg-blue-50/80 ring-2 ring-[#07519A]/40 dark:border-[#60A5FA] dark:bg-[#133866] dark:ring-[#60A5FA]/40'
+              : 'border-slate-200 bg-white hover:border-[#07519A]/40 dark:border-[#1B4478] dark:bg-[#0E294D] dark:hover:border-[#60A5FA]/50'
+          }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-blue-200/75">
@@ -238,24 +309,25 @@ export function ResumoExecutivoPagina({
               por etapa concluída
             </span>
           </div>
-          <span className="mt-3 block text-[10px] font-medium text-slate-400 dark:text-blue-200/60">
-            Mediana real (sem distorção de datas)
+          <span className="mt-3 inline-flex items-center gap-1 text-[10px] font-medium text-[#07519A] dark:text-[#93C5FD]">
+            <Table2 size={11} />
+            {painelTabelaAberto === 'tempo' ? 'Ocultar tabela consolidada' : 'Clique para ver tempos por etapa'}
           </span>
         </button>
 
         <button
           type="button"
           disabled={!resumo.plantaDestaque}
-          onClick={() => alternar('planta_principal')}
+          onClick={() => clicarCard('planta_principal', 'planta_principal')}
           className={`rounded-2xl border p-4 text-left shadow-xs transition disabled:opacity-60 ${
-            filtroAtivo === 'planta_principal'
+            painelTabelaAberto === 'planta_principal' || filtroAtivo === 'planta_principal'
               ? 'border-[#07519A] bg-blue-50/80 ring-2 ring-[#07519A]/40 dark:border-[#60A5FA] dark:bg-[#133866] dark:ring-[#60A5FA]/40'
               : 'border-slate-200 bg-white hover:border-[#07519A]/40 dark:border-[#1B4478] dark:bg-[#0E294D] dark:hover:border-[#60A5FA]/50'
           }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-blue-200/75">
-              Planta Líder
+              Planta Líder (Página)
             </span>
             <TrendingUp size={16} className="text-[#07519A] dark:text-[#60A5FA]" />
           </div>
@@ -274,8 +346,9 @@ export function ResumoExecutivoPagina({
                 : 'Sem registros'}
             </span>
           </div>
-          <span className="mt-2 block text-[10px] font-medium text-[#07519A] dark:text-[#93C5FD]">
-            {filtroAtivo === 'planta_principal' ? 'Filtro ativo (clique para limpar)' : 'Clique para filtrar esta planta'}
+          <span className="mt-2 inline-flex items-center gap-1 text-[10px] font-medium text-[#07519A] dark:text-[#93C5FD]">
+            <Table2 size={11} />
+            {painelTabelaAberto === 'planta_principal' ? 'Ocultar tabela consolidada' : 'Clique para abrir e filtrar'}
           </span>
         </button>
       </div>
@@ -295,17 +368,53 @@ export function ResumoExecutivoPagina({
           ))}
         </div>
 
-        {filtroAtivo !== 'todos' && (
+        {(filtroAtivo !== 'todos' || painelTabelaAberto !== null) && (
           <button
             type="button"
-            onClick={() => onMudarFiltro('todos')}
+            onClick={() => {
+              setPainelTabelaAberto(null)
+              onMudarFiltro('todos')
+            }}
             className="inline-flex items-center gap-1 rounded-lg bg-[#07519A] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#064585]"
           >
             <X size={12} />
-            Limpar filtro do resumo
+            Limpar seleção
           </button>
         )}
       </div>
+
+      {/* Tabela Consolidada ao clicar em qualquer card do resumo */}
+      {painelTabelaAberto && (
+        <div className="rounded-2xl border-2 border-[#07519A]/40 bg-white p-5 shadow-sm dark:border-[#60A5FA]/40 dark:bg-[#0E294D]">
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="h-5 w-1.5 rounded-full bg-[#07519A] dark:bg-[#60A5FA]" />
+              <h3 className="text-sm font-bold text-slate-900 sm:text-base dark:text-white">
+                {tituloTabelaConsolidada}
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPainelTabelaAberto(null)}
+              className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:border-[#1E4A7D] dark:text-blue-100 dark:hover:bg-[#14396B]"
+            >
+              Fechar tabela
+            </button>
+          </div>
+
+          <TabelaProcessos
+            dados={dadosTabelaConsolidada}
+            colunas={colunasConsolidado}
+            tituloExportacao={tituloTabelaConsolidada}
+            onSelecionarProcesso={setProcessoSelecionado}
+          />
+        </div>
+      )}
+
+      <ProcessoDetalhesModal
+        processo={processoSelecionado}
+        onFechar={() => setProcessoSelecionado(null)}
+      />
     </div>
   )
 }
