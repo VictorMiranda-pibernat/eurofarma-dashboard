@@ -15,10 +15,12 @@ export type CalendarioOperacional = {
   nome: string
   diasConsiderados: number[]
   feriados: string[]
+  feriadosAutomaticos?: boolean
 }
 
 export const calendarioPadrao: CalendarioOperacional = {
-  nome: 'Segunda a sexta - 24 horas por dia (com feriados nacionais)',
+  feriadosAutomaticos: true,
+  nome: 'Segunda a sexta - 24 horas por dia (feriados nacionais, estaduais e municipais de São Paulo)',
   diasConsiderados: [1, 2, 3, 4, 5],
   feriados: [
     '2026-01-01',
@@ -38,6 +40,7 @@ export const calendarioPadrao: CalendarioOperacional = {
 }
 
 export const calendarioCorridos: CalendarioOperacional = {
+  feriadosAutomaticos: false,
   nome: 'Todos os dias - calendário corrido',
   diasConsiderados: [0, 1, 2, 3, 4, 5, 6],
   feriados: [],

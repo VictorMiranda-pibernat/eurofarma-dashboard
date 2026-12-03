@@ -1,3 +1,16 @@
+import {
+  addDays,
+  differenceInMilliseconds,
+  format,
+  isBefore,
+  isValid,
+  max,
+  min,
+  parse,
+  parseISO,
+  startOfDay,
+} from 'date-fns'
+
 import type {
   ProcessoImportacao,
   ProcessoComPrazo,
@@ -11,44 +24,64 @@ import type {
 } from '../types/metricas'
 
 import { calendarioPadrao } from '../types/metricas'
+import { obterFeriadosDoPeriodo } from './calendarioFeriados'
 
 function converterData(valor: string | null): Date | null {
   if (!valor) return null
 
-  // Data brasileira: DD/MM/AAAA
-  const partesBR = valor.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
+  const valorLimpo = valor.trim()
 
-  if (partesBR) {
-    return new Date(
-      Number(partesBR[3]),
-      Number(partesBR[2]) - 1,
-      Number(partesBR[1]),
-    )
+  if (!valorLimpo) return null
+
+  // Data brasileira: DD/MM/AAAA
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(valorLimpo)) {
+    const data = parse(valorLimpo, 'dd/MM/yyyy', new Date())
+
+    return isValid(data) ? data : null
   }
 
   // Data ISO sem horário: AAAA-MM-DD
-  const partesISO = valor.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(valorLimpo)) {
+    const data = parseISO(valorLimpo)
 
-  if (partesISO) {
-    return new Date(
-      Number(partesISO[1]),
-      Number(partesISO[2]) - 1,
-      Number(partesISO[3]),
-    )
+    return isValid(data) ? data : null
   }
 
   // Data ISO com horário
-  const data = new Date(valor)
+  const data = new Date(valorLimpo)
 
-  return Number.isNaN(data.getTime()) ? null : data
+  return isValid(data) ? data : null
 }
 
 function formatarData(data: Date): string {
-  const ano = data.getFullYear()
-  const mes = String(data.getMonth() + 1).padStart(2, '0')
-  const dia = String(data.getDate()).padStart(2, '0')
+  return format(data, 'yyyy-MM-dd')
+}
 
-  return `${ano}-${mes}-${dia}`
+function obterFeriados(
+  calendario: CalendarioOperacional,
+  dataInicio: Date,
+  dataFim: Date,
+): Set<string> {
+  const feriados = new Set(calendario.feriados)
+
+  // Calendários corridos não recebem feriados automáticos.
+  if (!calendario.feriadosAutomaticos) {
+    return feriados
+  }
+
+  const anoInicial = dataInicio.getFullYear()
+  const anoFinal = dataFim.getFullYear()
+
+  const feriadosAutomaticos = obterFeriadosDoPeriodo(
+    anoInicial,
+    anoFinal,
+  )
+
+  feriadosAutomaticos.forEach((data) => {
+    feriados.add(data)
+  })
+
+  return feriados
 }
 
 function calcularHorasUteis(
@@ -61,19 +94,21 @@ function calcularHorasUteis(
 
   if (!dataInicio || !dataFim) return 0
 
-  if (dataFim <= dataInicio) return 0
+  if (!isValid(dataInicio) || !isValid(dataFim)) return 0
 
-  const feriados = new Set(calendario.feriados)
+  if (!isBefore(dataInicio, dataFim)) return 0
+
+  const feriados = obterFeriados(
+    calendario,
+    dataInicio,
+    dataFim,
+  )
 
   let totalMilissegundos = 0
 
-  const diaAtual = new Date(
-    dataInicio.getFullYear(),
-    dataInicio.getMonth(),
-    dataInicio.getDate(),
-  )
+  let diaAtual = startOfDay(dataInicio)
 
-  while (diaAtual < dataFim) {
+  while (isBefore(diaAtual, dataFim)) {
     const diaSemana = diaAtual.getDay()
     const dataFormatada = formatarData(diaAtual)
 
@@ -82,26 +117,28 @@ function calcularHorasUteis(
       !feriados.has(dataFormatada)
 
     if (diaConsiderado) {
-      const inicioDoDia = new Date(diaAtual)
-      const fimDoDia = new Date(diaAtual)
-      fimDoDia.setDate(fimDoDia.getDate() + 1)
+      const inicioDoDia = diaAtual
+      const fimDoDia = addDays(inicioDoDia, 1)
 
-      const inicioContagem = Math.max(
-        dataInicio.getTime(),
-        inicioDoDia.getTime(),
-      )
+      const inicioContagem = max([
+        dataInicio,
+        inicioDoDia,
+      ])
 
-      const fimContagem = Math.min(
-        dataFim.getTime(),
-        fimDoDia.getTime(),
-      )
+      const fimContagem = min([
+        dataFim,
+        fimDoDia,
+      ])
 
-      if (fimContagem > inicioContagem) {
-        totalMilissegundos += fimContagem - inicioContagem
+      if (isBefore(inicioContagem, fimContagem)) {
+        totalMilissegundos += differenceInMilliseconds(
+          fimContagem,
+          inicioContagem,
+        )
       }
     }
 
-    diaAtual.setDate(diaAtual.getDate() + 1)
+    diaAtual = addDays(diaAtual, 1)
   }
 
   const horas = totalMilissegundos / (1000 * 60 * 60)
@@ -174,9 +211,9 @@ export function formatarDataExibicao(
   const data = converterData(valor)
   if (!data) return valor
 
-  const dia = String(data.getDate()).padStart(2, '0')
-  const mes = String(data.getMonth() + 1).padStart(2, '0')
-  const ano = data.getFullYear()
+  const dia = format(data, 'dd')
+  const mes = format(data, 'MM')
+  const ano = format(data, 'yyyy')
   const hora = data.getHours()
   const minuto = data.getMinutes()
 
@@ -184,7 +221,7 @@ export function formatarDataExibicao(
     return `${dia}/${mes}/${ano}`
   }
 
-  return `${dia}/${mes}/${ano} ${String(hora).padStart(2, '0')}:${String(minuto).padStart(2, '0')}`
+  return `${dia}/${mes}/${ano} ${format(data, 'HH:mm')}`
 }
 
 export function calcularProcessosHistorico(
@@ -264,7 +301,6 @@ export function calcularProcessos(
 
       const modal = identificarModal(processo.modal)
 
-      // Aceita tanto um calendário único quanto um calendário por modal.
       const calendarioSelecionado =
         'diasConsiderados' in calendario
           ? calendario
@@ -296,33 +332,31 @@ export function calcularProcessos(
         farol,
       }
     })
-
-
-
 }
-
 
 export function calcularVencimentoArmazenagem(
   dados: ProcessoImportacao[],
   slaPorModal: ConfiguracaoSla,
 ): ProcessoComPrazo[] {
-  const hoje = new Date()
-  hoje.setHours(0, 0, 0, 0)
+  const hoje = startOfDay(new Date())
 
   return dados
     .filter((processo) => {
       if (isProcessoFinalizadoOuCancelado(processo.status)) {
         return false
       }
+
       if (processo.data_saida_recinto?.trim()) {
         return false
       }
+
       return Boolean(processo.data_vencimento_armazenagem?.trim())
     })
     .map((processo) => {
       const vencimento = converterData(
         processo.data_vencimento_armazenagem ?? null,
       )
+
       const modal = identificarModal(processo.modal)
 
       let horas = 0
@@ -330,10 +364,17 @@ export function calcularVencimentoArmazenagem(
       let farol: StatusPrazo = 'Pendente'
 
       if (vencimento && modal) {
-        vencimento.setHours(0, 0, 0, 0)
+        const dataVencimento = startOfDay(vencimento)
 
-        const diferencaMs = vencimento.getTime() - hoje.getTime()
-        dias = Number((diferencaMs / (1000 * 60 * 60 * 24)).toFixed(2))
+        const diferencaMs = differenceInMilliseconds(
+          dataVencimento,
+          hoje,
+        )
+
+        dias = Number(
+          (diferencaMs / (1000 * 60 * 60 * 24)).toFixed(2),
+        )
+
         horas = Number((dias * 24).toFixed(2))
 
         const faixas = slaPorModal[modal]
