@@ -81,6 +81,7 @@ export function Logistica() {
             dataFim: metrica.dataFim,
             colunas: colunasLogistica,
             slaPorModal: metrica.slaPorModal,
+            tipoPrazo: 'Dias corridos',
           }
 
           return (

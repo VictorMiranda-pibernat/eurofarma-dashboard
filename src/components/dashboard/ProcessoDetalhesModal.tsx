@@ -43,6 +43,7 @@ const gruposTimeline: EtapaGrupo[] = [
       { chave: 'data_recebimento_proforma', label: 'Recebimento Proforma' },
       { chave: 'data_conferencia_proforma', label: 'Conferência Proforma' },
       { chave: 'data_disponibilidade', label: 'Carga Disponível' },
+      { chave: 'data_efetiva_coleta', label: 'Pick Up (Coleta Efetiva)' },
       { chave: 'data_recebimento_documentos', label: 'Recebimento Documentos' },
       { chave: 'data_aprovacao_documentos', label: 'Aprovação Documentos' },
       { chave: 'data_recebimento_draft_conhecimento', label: 'Recebimento Draft BL/AWB' },
@@ -128,7 +129,7 @@ export function ProcessoDetalhesModal({
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="text-xs font-semibold uppercase tracking-wider text-blue-200">
-                Processo {processo.numero_processo}
+                Embarque EASY / ISI: {processo.referencia_pibernat || processo.numero_processo}
               </span>
               {processo.referencia_cliente && (
                 <span className="rounded-md bg-white/15 px-2 py-0.5 text-xs font-semibold text-white">
@@ -202,7 +203,7 @@ export function ProcessoDetalhesModal({
                   <Package size={12} /> Exportador
                 </span>
                 <p className="mt-1 text-xs font-semibold text-slate-800 dark:text-white">
-                  {processo.nome_exportador || processo.exportador || 'Não informado'}
+                  {processo.exportador || processo.nome_exportador || 'Não informado'}
                 </p>
               </div>
 

@@ -215,6 +215,7 @@ app.get('/api/processos', async (req, res) => {
       CAST(NULL AS STRING) AS data_conferencia_proforma,
 
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', CARGA_DISPONIVEL) AS data_disponibilidade,
+      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', DATA_EFETIVA_COLETA) AS data_efetiva_coleta,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', DOCUMENTOS_RECEBIDOS) AS data_recebimento_documentos,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', APROVACAO_COPIA_DOCUMENTOS) AS data_aprovacao_documentos,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', RECEBIMENTO_DRAFT_BL) AS data_recebimento_draft_conhecimento,
@@ -225,7 +226,7 @@ app.get('/api/processos', async (req, res) => {
       CAST(NULL AS STRING) AS data_protocolo_li,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', ENVIO_INSTRUCAO_DESEMBARACO) AS data_envio_id,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', DATA_REALIZADA_IM0068_DATA_EMISSAO_LI) AS data_emissao_li,
-      CAST(NULL AS STRING) AS data_pagamento_gru,
+      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', PAGAMENTO_GRU) AS data_pagamento_gru,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', DATA_REALIZADA_IM0079_DEFERIMENTO_LI) AS data_deferimento_li,
 
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', DATA_DE_CHEGADA_CARGA) AS data_chegada_ata,

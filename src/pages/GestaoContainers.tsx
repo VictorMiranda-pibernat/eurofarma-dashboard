@@ -84,6 +84,7 @@ export function GestaoContainers() {
                         dataFim: metrica.dataFim,
                         colunas: colunasContainers,
                         slaPorModal: metrica.slaPorModal,
+                        tipoPrazo: 'Dias úteis (seg-sex) • Marítimo',
                     }
 
                     return (

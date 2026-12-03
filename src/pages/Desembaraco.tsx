@@ -81,6 +81,10 @@ export function Desembaraco() {
             dataFim: metrica.dataFim,
             colunas: colunasDesembaraco,
             slaPorModal: metrica.slaPorModal,
+            tipoPrazo:
+              metrica.unidadePrazoPorModal.Aéreo === 'dias corridos'
+                ? 'Dias corridos'
+                : 'Dias úteis (seg-sex)',
           }
 
           return (

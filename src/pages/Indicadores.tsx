@@ -39,7 +39,7 @@ export function Indicadores() {
       </div>
 
       {mockMetricas
-        .filter((metrica) => [1, 2, 3].includes(metrica.id))
+        .filter((metrica) => [0, 1, 2, 3].includes(metrica.id))
         .map((metrica) => {
           const dadosCalculados = calcularProcessos(
             listaProcessos,
@@ -63,6 +63,13 @@ export function Indicadores() {
             dataFim: metrica.dataFim,
             colunas: colunasIndicadores,
             slaPorModal: metrica.slaPorModal,
+            tipoPrazo:
+              metrica.unidadePrazoPorModal.Marítimo === 'dias corridos' &&
+              metrica.unidadePrazoPorModal.Aéreo === 'dias úteis'
+                ? 'Aéreo/Rod: Dias úteis • Marítimo: Dias corridos'
+                : metrica.unidadePrazoPorModal.Aéreo === 'dias corridos'
+                ? 'Dias corridos'
+                : 'Dias úteis (seg-sex)',
           }
 
           return (

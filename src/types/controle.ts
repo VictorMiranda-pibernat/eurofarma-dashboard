@@ -31,6 +31,7 @@ export type ProcessoImportacao = {
   data_recebimento_proforma: string | null
   data_conferencia_proforma: string | null
   data_disponibilidade: string | null
+  data_efetiva_coleta?: string | null
 
   // Indicadores da página Indicadores
   data_recebimento_documentos?: string | null
@@ -98,4 +99,5 @@ export type ConfiguracaoControle = {
   dataFim: keyof ProcessoImportacao
   colunas: ColunaTabela[]
   slaPorModal: ConfiguracaoSla
+  tipoPrazo?: string
 }

@@ -61,6 +61,49 @@ function criarUnidades(
 
 export const mockMetricas: ConfiguracaoMetrica[] = [
   {
+    id: 0,
+    titulo: 'DISPONIBILIDADE X PICK UP',
+
+    dataInicio: 'data_disponibilidade',
+    dataFim: 'data_efetiva_coleta',
+
+    slaPorModal: criarSla(
+      [38.4, 48],
+      [76.8, 96],
+      [38.4, 48],
+    ),
+
+    calendarioPorModal: criarCalendarios(
+      calendarioPadrao,
+      calendarioPadrao,
+      calendarioPadrao,
+    ),
+
+    unidadePrazoPorModal: criarUnidades(
+      'dias úteis',
+      'dias úteis',
+      'dias úteis',
+    ),
+
+    ofensor: 'AGENTE',
+    divisao: 'PRÉ ALERTA',
+    auditoria: 'Ok',
+    grafico: 'BARRA',
+    origemSla: 'Original',
+
+    justificativa:
+      'Disponibilidade da carga confirmada registrada até a coleta efetivada pelo agente (Pick Up).',
+
+    descricaoInicio:
+      'Disponibilidade da carga confirmada registrada.',
+
+    descricaoFim:
+      'Pick up realizado (coleta efetivada pelo agente) registrado.',
+
+    observacao:
+      'SLA Aéreo/Rodoviário: 48h (2 dias úteis) | Marítimo: 96h (4 dias úteis).',
+  },
+  {
     id: 1,
     titulo: 'RECEBIMENTOS DOCUMENTOS X APROVAÇÃO',
 

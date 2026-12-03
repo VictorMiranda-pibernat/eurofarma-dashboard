@@ -74,6 +74,7 @@ export function ArmazenagemLeadTime() {
           dataFim: metrica.dataFim,
           colunas: colunasArmazenagemLeadTime,
           slaPorModal: metrica.slaPorModal,
+          tipoPrazo: 'Dias corridos',
         }
 
         return (

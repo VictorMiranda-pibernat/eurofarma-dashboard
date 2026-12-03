@@ -40,19 +40,19 @@ export function Navbar({
         {/* Logos oficiais Pibernat + Eurofarma */}
         <button
           onClick={() => onMudarPagina('Home')}
-          className="hidden shrink-0 items-center gap-2.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 shadow-2xs transition hover:border-[#07519A]/40 sm:flex"
+          className="hidden shrink-0 items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 shadow-xs transition hover:border-[#07519A]/50 sm:flex"
           title="Ir para Home"
         >
           <img
             src="/images/pibernat_logo.svg"
             alt="Pibernat"
-            className="h-5 w-auto object-contain"
+            className="h-6 w-auto object-contain"
           />
-          <span className="h-4 w-px bg-slate-200" />
+          <span className="h-5 w-px bg-slate-200" />
           <img
             src="/images/eurofarma_oficial.svg"
             alt="Eurofarma"
-            className="h-4 w-auto object-contain"
+            className="h-5 w-auto object-contain"
           />
         </button>
 

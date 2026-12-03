@@ -126,6 +126,7 @@ export function ControleOperacional({
             </h2>
             <p className="text-[11px] font-medium text-slate-500 dark:text-blue-200/75">
               Referência: {labelInicio} → {labelFim}
+              {configuracao.tipoPrazo ? ` • Prazo: ${configuracao.tipoPrazo}` : ''}
             </p>
           </div>
         </div>

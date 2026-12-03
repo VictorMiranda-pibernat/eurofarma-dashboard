@@ -87,17 +87,17 @@ function Home({ onMudarPagina }: HomeProps) {
 
       {/* Logos oficiais Eurofarma e Pibernat */}
       <section className="flex flex-1 flex-col items-center justify-center gap-10 px-6 max-md:hidden">
-        <div className="flex flex-col items-center gap-9 rounded-2xl border border-slate-100 bg-white p-10 shadow-md">
+        <div className="flex flex-col items-center gap-10 rounded-3xl border border-slate-200/80 bg-white px-12 py-12 shadow-xl shadow-blue-950/10">
           <img
             src="/images/eurofarma_oficial.svg"
             alt="Eurofarma"
-            className="block h-auto w-60 object-contain"
+            className="block h-auto w-64 object-contain"
           />
-          <div className="h-px w-44 bg-slate-200" />
+          <div className="h-px w-48 bg-slate-200" />
           <img
             src="/images/pibernat_logo.svg"
             alt="Pibernat"
-            className="block h-auto w-60 object-contain"
+            className="block h-auto w-64 object-contain"
           />
         </div>
       </section>
