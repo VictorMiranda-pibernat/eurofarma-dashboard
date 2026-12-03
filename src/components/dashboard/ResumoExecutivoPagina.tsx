@@ -84,11 +84,28 @@ export function ResumoExecutivoPagina({
         ? Math.round((noPrazoConcluidos / totalConcluidos) * 100)
         : null
 
+    // Considera apenas etapas concluídas com duração positiva e realista (dataFim > dataInicio e <= 365d)
+    // Evita distorção tanto por datas invertidas (que zeram) quanto por erros de digitação (ex: ano 2926)
     const diasValidos = concluidosComEtapa
       .map((p) => Number(p.dias))
-      .filter((d) => !Number.isNaN(d) && d >= 0 && d <= 365)
+      .filter((d) => !Number.isNaN(d) && d > 0 && d <= 365)
     const medianaDias = calcularMediana(diasValidos)
-    const tempoTipicoDias = medianaDias !== null ? medianaDias.toFixed(1) : null
+    const mediaDias =
+      diasValidos.length > 0
+        ? diasValidos.reduce((acc, d) => acc + d, 0) / diasValidos.length
+        : null
+    const tempoMedioTexto =
+      mediaDias !== null
+        ? mediaDias < 1
+          ? `${Math.round(mediaDias * 24)}h`
+          : `${mediaDias.toFixed(1)}d`
+        : '—'
+    const medianaTexto =
+      medianaDias !== null
+        ? medianaDias < 1
+          ? `${Math.round(medianaDias * 24)}h`
+          : `${medianaDias.toFixed(1)}d`
+        : null
 
     const mapaPlantas = new Map<string, number>()
     const baseAnalise =
@@ -153,7 +170,9 @@ export function ResumoExecutivoPagina({
       alertaAbertos,
       totalConcluidos,
       taxaSla,
-      tempoTipicoDias,
+      tempoMedioTexto,
+      medianaTexto,
+      qtdTempoValido: diasValidos.length,
       plantaDestaque,
       insights,
     }
@@ -181,7 +200,7 @@ export function ResumoExecutivoPagina({
       : painelTabelaAberto === 'concluidos'
       ? `Concluídos (SLA) — Todas as ${metricas.length} etapas da página`
       : painelTabelaAberto === 'tempo'
-      ? `Histórico de Tempo por Etapa (Mediana ${resumo.tempoTipicoDias ?? '-'}d)`
+      ? `Histórico de Tempo por Etapa (Média ${resumo.tempoMedioTexto} | Mediana ${resumo.medianaTexto ?? '-'})`
       : painelTabelaAberto === 'planta_principal'
       ? `Processos da Planta Líder: ${resumo.plantaDestaque?.nome ?? ''}`
       : ''
@@ -297,21 +316,21 @@ export function ResumoExecutivoPagina({
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-blue-200/75">
-              Tempo Típico (Mediana)
+              Tempo Médio da Etapa
             </span>
             <Clock size={16} className="text-[#07519A] dark:text-[#60A5FA]" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-extrabold text-slate-900 dark:text-white">
-              {resumo.tempoTipicoDias !== null ? `${resumo.tempoTipicoDias}d` : '—'}
+              {resumo.tempoMedioTexto}
             </span>
             <span className="text-xs text-slate-500 dark:text-blue-200/70">
-              por etapa concluída
+              {resumo.medianaTexto ? `mediana ${resumo.medianaTexto}` : 'sem dados'}
             </span>
           </div>
           <span className="mt-3 inline-flex items-center gap-1 text-[10px] font-medium text-[#07519A] dark:text-[#93C5FD]">
             <Table2 size={11} />
-            {painelTabelaAberto === 'tempo' ? 'Ocultar tabela consolidada' : 'Clique para ver tempos por etapa'}
+            {painelTabelaAberto === 'tempo' ? 'Ocultar tabela consolidada' : `Base: ${resumo.qtdTempoValido} registro(s) válidos`}
           </span>
         </button>
 
