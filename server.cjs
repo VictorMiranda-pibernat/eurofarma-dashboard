@@ -226,7 +226,7 @@ app.get('/api/processos', async (req, res) => {
       CAST(NULL AS STRING) AS data_protocolo_li,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', ENVIO_INSTRUCAO_DESEMBARACO) AS data_envio_id,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', DATA_REALIZADA_IM0068_DATA_EMISSAO_LI) AS data_emissao_li,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', PAGAMENTO_GRU) AS data_pagamento_gru,
+      CAST(PAGAMENTO_GRU AS STRING) AS data_pagamento_gru,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', DATA_REALIZADA_IM0079_DEFERIMENTO_LI) AS data_deferimento_li,
 
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', DATA_DE_CHEGADA_CARGA) AS data_chegada_ata,
