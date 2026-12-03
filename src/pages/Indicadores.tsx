@@ -1,4 +1,6 @@
+import { useMemo } from 'react'
 import { ControleOperacional } from '../components/dashboard/ControleOperacional'
+import { ResumoExecutivoPagina } from '../components/dashboard/ResumoExecutivoPagina'
 import { mockMetricas } from '../data/mockMetricas'
 import { calcularProcessos, calcularProcessosHistorico } from '../utils/calcularStatus'
 import { useProcessos } from '../contexts/ProcessosContext'
@@ -26,6 +28,42 @@ export function Indicadores() {
   const { getProcessosIndicadores } = useProcessos()
   const listaProcessos = getProcessosIndicadores()
 
+  const paineis = useMemo(() => {
+    return mockMetricas
+      .filter((metrica) => [0, 1, 2, 3].includes(metrica.id))
+      .map((metrica) => {
+        const abertos = calcularProcessos(
+          listaProcessos,
+          metrica.dataInicio,
+          metrica.dataFim,
+          metrica.slaPorModal,
+          metrica.calendarioPorModal,
+        )
+        const concluidos = calcularProcessosHistorico(
+          listaProcessos,
+          metrica.dataInicio,
+          metrica.dataFim,
+          metrica.slaPorModal,
+          metrica.calendarioPorModal,
+        )
+        const configuracao: ConfiguracaoControle = {
+          titulo: metrica.titulo,
+          dataInicio: metrica.dataInicio,
+          dataFim: metrica.dataFim,
+          colunas: colunasIndicadores,
+          slaPorModal: metrica.slaPorModal,
+          tipoPrazo:
+            metrica.unidadePrazoPorModal.Marítimo === 'dias corridos' &&
+            metrica.unidadePrazoPorModal.Aéreo === 'dias úteis'
+              ? 'Aéreo/Rod: Dias úteis • Marítimo: Dias corridos'
+              : metrica.unidadePrazoPorModal.Aéreo === 'dias corridos'
+              ? 'Dias corridos'
+              : 'Dias úteis (seg-sex)',
+        }
+        return { id: metrica.id, titulo: metrica.titulo, abertos, concluidos, configuracao }
+      })
+  }, [listaProcessos])
+
   return (
     <div className="space-y-6">
       <div className="border-l-4 border-[#07519A] pl-4 dark:border-[#60A5FA]">
@@ -38,49 +76,16 @@ export function Indicadores() {
         </p>
       </div>
 
-      {mockMetricas
-        .filter((metrica) => [0, 1, 2, 3].includes(metrica.id))
-        .map((metrica) => {
-          const dadosCalculados = calcularProcessos(
-            listaProcessos,
-            metrica.dataInicio,
-            metrica.dataFim,
-            metrica.slaPorModal,
-            metrica.calendarioPorModal,
-          )
+      <ResumoExecutivoPagina metricas={paineis} />
 
-          const dadosHistorico = calcularProcessosHistorico(
-            listaProcessos,
-            metrica.dataInicio,
-            metrica.dataFim,
-            metrica.slaPorModal,
-            metrica.calendarioPorModal,
-          )
-
-          const configuracao: ConfiguracaoControle = {
-            titulo: metrica.titulo,
-            dataInicio: metrica.dataInicio,
-            dataFim: metrica.dataFim,
-            colunas: colunasIndicadores,
-            slaPorModal: metrica.slaPorModal,
-            tipoPrazo:
-              metrica.unidadePrazoPorModal.Marítimo === 'dias corridos' &&
-              metrica.unidadePrazoPorModal.Aéreo === 'dias úteis'
-                ? 'Aéreo/Rod: Dias úteis • Marítimo: Dias corridos'
-                : metrica.unidadePrazoPorModal.Aéreo === 'dias corridos'
-                ? 'Dias corridos'
-                : 'Dias úteis (seg-sex)',
-          }
-
-          return (
-            <ControleOperacional
-              key={metrica.id}
-              dados={dadosCalculados}
-              dadosHistorico={dadosHistorico}
-              configuracao={configuracao}
-            />
-          )
-        })}
+      {paineis.map((painel) => (
+        <ControleOperacional
+          key={painel.id}
+          dados={painel.abertos}
+          dadosHistorico={painel.concluidos}
+          configuracao={painel.configuracao}
+        />
+      ))}
     </div>
   )
 }
