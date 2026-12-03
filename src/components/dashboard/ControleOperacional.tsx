@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { RefreshCw } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { RefreshCw, Search } from 'lucide-react'
 
 import { Indicador } from './Indicador'
 import { GraficoStatus } from './GraficoStatus'
@@ -25,7 +25,22 @@ export function ControleOperacional({
   dadosHistorico,
   configuracao,
 }: ControleOperacionalProps) {
-  const [modoVisualizacao, setModoVisualizacao] = useState<'aberto' | 'historico'>('aberto')
+  const usuarioAlterouModo = useRef(false)
+  const [modoVisualizacao, setModoVisualizacao] = useState<'aberto' | 'historico'>(() =>
+    dados.length === 0 && (dadosHistorico?.length ?? 0) > 0 ? 'historico' : 'aberto',
+  )
+
+  useEffect(() => {
+    if (!usuarioAlterouModo.current) {
+      if (dados.length === 0 && (dadosHistorico?.length ?? 0) > 0) {
+        setModoVisualizacao('historico')
+      } else if (dados.length > 0) {
+        setModoVisualizacao('aberto')
+      }
+    }
+  }, [dados.length, dadosHistorico?.length])
+
+  const [busca, setBusca] = useState('')
   const [planta, setPlanta] = useState('')
   const [modal, setModal] = useState('')
   const [categoria, setCategoria] = useState('')
@@ -36,14 +51,20 @@ export function ControleOperacional({
     modoVisualizacao === 'historico' && dadosHistorico ? dadosHistorico : dados
 
   const dadosSemSituacao = useMemo(() => {
+    const termo = busca.trim().toLowerCase()
     return baseAtiva.filter(
       (processo) =>
+        (!termo ||
+          normalizarTexto(processo.referencia_cliente).toLowerCase().includes(termo) ||
+          normalizarTexto(processo.numero_processo).toLowerCase().includes(termo) ||
+          normalizarTexto(processo.exportador).toLowerCase().includes(termo) ||
+          normalizarTexto(processo.responsavel).toLowerCase().includes(termo)) &&
         (!planta || normalizarTexto(processo.planta) === planta) &&
         (!modal || normalizarTexto(processo.modal) === modal) &&
         (!categoria || normalizarTexto(processo.categoria) === categoria) &&
         (!responsavel || normalizarTexto(processo.responsavel) === responsavel),
     )
-  }, [baseAtiva, planta, modal, categoria, responsavel])
+  }, [baseAtiva, busca, planta, modal, categoria, responsavel])
 
   const dadosFiltrados = useMemo(() => {
     return dadosSemSituacao.filter(
@@ -61,6 +82,7 @@ export function ControleOperacional({
     dadosSemSituacao.filter((item) => item.farol === status).length
 
   function limparFiltros() {
+    setBusca('')
     setPlanta('')
     setModal('')
     setCategoria('')
@@ -72,6 +94,12 @@ export function ControleOperacional({
     setSituacaoPrazo((prev) => (prev === novaSituacao ? '' : novaSituacao))
   }
 
+  function selecionarModo(novoModo: 'aberto' | 'historico') {
+    usuarioAlterouModo.current = true
+    setModoVisualizacao(novoModo)
+    setSituacaoPrazo('')
+  }
+
   const opcoes = {
     planta: [...new Set(baseAtiva.map((item) => normalizarTexto(item.planta)).filter(Boolean))],
     modal: [...new Set(baseAtiva.map((item) => normalizarTexto(item.modal)).filter(Boolean))],
@@ -80,19 +108,24 @@ export function ControleOperacional({
   }
 
   const classesSelect =
-    'w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-medium text-slate-700 outline-none transition focus:border-[#07519A] dark:border-[#26334D] dark:bg-[#0F172A] dark:text-slate-200 dark:focus:border-[#60A5FA]'
+    'w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 outline-none transition focus:border-[#07519A] dark:border-[#26334D] dark:bg-[#0F172A] dark:text-slate-200 dark:focus:border-[#60A5FA]'
 
   const labelInicio = rotulosDatas[configuracao.dataInicio] ?? String(configuracao.dataInicio)
   const labelFim = rotulosDatas[configuracao.dataFim] ?? String(configuracao.dataFim)
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-colors duration-200 dark:border-[#1E293B] dark:bg-[#151D2F]">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-[#1E293B]">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5 dark:border-[#1E293B]">
         <div className="flex items-center gap-3">
           <span className="h-6 w-1.5 rounded-full bg-[#07519A] dark:bg-[#60A5FA]" />
-          <h2 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg dark:text-white">
-            {configuracao.titulo}
-          </h2>
+          <div>
+            <h2 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg dark:text-white">
+              {configuracao.titulo}
+            </h2>
+            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              Referência: {labelInicio} → {labelFim}
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -100,19 +133,8 @@ export function ControleOperacional({
             <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-[#26334D] dark:bg-[#0F172A]">
               <button
                 type="button"
-                onClick={() => setModoVisualizacao('aberto')}
-                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
-                  modoVisualizacao === 'aberto'
-                    ? 'bg-[#07519A] text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-                }`}
-              >
-                Em Aberto ({dados.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setModoVisualizacao('historico')}
-                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                onClick={() => selecionarModo('historico')}
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
                   modoVisualizacao === 'historico'
                     ? 'bg-[#07519A] text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
@@ -120,17 +142,38 @@ export function ControleOperacional({
               >
                 Concluídos ({dadosHistorico.length})
               </button>
+              <button
+                type="button"
+                onClick={() => selecionarModo('aberto')}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                  modoVisualizacao === 'aberto'
+                    ? 'bg-[#07519A] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                }`}
+              >
+                <span>Em Aberto ({dados.length})</span>
+                {dados.length > 0 && modoVisualizacao !== 'aberto' && (
+                  <span className="h-2 w-2 rounded-full bg-amber-500" />
+                )}
+              </button>
             </div>
           )}
-
-          <span className="rounded-md bg-blue-50 px-2.5 py-1 text-[11px] font-medium text-[#07519A] dark:bg-[#0F172A] dark:text-[#93C5FD]">
-            Referência: {labelInicio} → {labelFim}
-          </span>
         </div>
       </div>
 
       {/* Filtros locais */}
-      <div className="mb-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
+      <div className="mb-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-7">
+        <div className="relative">
+          <Search size={13} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            placeholder="Buscar ref, processo..."
+            className={classesSelect + ' pl-8'}
+          />
+        </div>
+
         <select
           className={classesSelect}
           value={planta}
@@ -191,7 +234,7 @@ export function ControleOperacional({
         <button
           onClick={limparFiltros}
           title="Limpar todos os filtros"
-          className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-[#07519A] dark:border-[#26334D] dark:bg-[#0F172A] dark:text-slate-300 dark:hover:bg-[#1E293B]"
+          className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-[#07519A] dark:border-[#26334D] dark:bg-[#0F172A] dark:text-slate-300 dark:hover:bg-[#1E293B]"
         >
           <RefreshCw size={14} />
           <span>Limpar</span>
@@ -268,6 +311,7 @@ export function ControleOperacional({
         colunas={configuracao.colunas}
         dataInicio={configuracao.dataInicio}
         dataFim={configuracao.dataFim}
+        tituloExportacao={configuracao.titulo}
       />
     </section>
   )

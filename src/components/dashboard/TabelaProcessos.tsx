@@ -1,3 +1,5 @@
+import { useMemo, useState } from 'react'
+import { ArrowUpDown, Download } from 'lucide-react'
 import type {
   ProcessoComPrazo,
   ProcessoImportacao,
@@ -10,6 +12,7 @@ type TabelaProcessosProps = {
   colunas: ColunaTabela[]
   dataInicio?: keyof ProcessoImportacao
   dataFim?: keyof ProcessoImportacao
+  tituloExportacao?: string
 }
 
 export const rotulosDatas: Partial<Record<keyof ProcessoImportacao, string>> = {
@@ -60,7 +63,11 @@ export function TabelaProcessos({
   colunas,
   dataInicio,
   dataFim,
+  tituloExportacao = 'processos',
 }: TabelaProcessosProps) {
+  const [ordenarPor, setOrdenarPor] = useState<keyof ProcessoComPrazo | null>('dias')
+  const [direcao, setDirecao] = useState<'asc' | 'desc'>('desc')
+
   // Esconde a coluna de horas e injeta as colunas de datas de referência antes de Dias/Farol.
   const baseColunas = colunas.filter((coluna) => coluna.chave !== 'horas')
   const chavesExistentes = new Set(baseColunas.map((c) => c.chave))
@@ -89,8 +96,81 @@ export function TabelaProcessos({
         ]
       : [...baseColunas, ...colunasDatas]
 
+  const dadosOrdenados = useMemo(() => {
+    if (!ordenarPor) return dados
+    return [...dados].sort((a, b) => {
+      const va = a[ordenarPor]
+      const vb = b[ordenarPor]
+      if (va === vb) return 0
+      if (va === null || va === undefined || va === '') return 1
+      if (vb === null || vb === undefined || vb === '') return -1
+
+      const comp =
+        typeof va === 'number' && typeof vb === 'number'
+          ? va - vb
+          : String(va).localeCompare(String(vb), 'pt-BR')
+
+      return direcao === 'asc' ? comp : -comp
+    })
+  }, [dados, ordenarPor, direcao])
+
+  function alternarOrdenacao(chave: keyof ProcessoComPrazo) {
+    if (ordenarPor === chave) {
+      setDirecao((prev) => (prev === 'asc' ? 'desc' : 'asc'))
+    } else {
+      setOrdenarPor(chave)
+      setDirecao('desc')
+    }
+  }
+
+  function exportarCsv() {
+    const cabecalho = colunasVisiveis.map((c) => `"${c.titulo}"`).join(';')
+    const linhas = dadosOrdenados.map((processo) =>
+      colunasVisiveis
+        .map((coluna) => {
+          const valor = processo[coluna.chave]
+          const ehData = String(coluna.chave).startsWith('data_')
+          let texto = ''
+          if (coluna.chave === 'dias' && valor !== null && valor !== undefined) {
+            texto = String(Math.round(Number(valor)))
+          } else if (ehData) {
+            texto = formatarDataExibicao(valor as string | null | undefined)
+          } else if (valor !== null && valor !== undefined) {
+            texto = String(valor)
+          }
+          return `"${texto.replace(/"/g, '""')}"`
+        })
+        .join(';'),
+    )
+    const csv = '\uFEFF' + [cabecalho, ...linhas].join('\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${tituloExportacao.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
   return (
-    <div className="mt-5 border-t border-slate-200 pt-5 dark:border-[#1E293B]">
+    <div className="mt-5 border-t border-slate-200 pt-4 dark:border-[#1E293B]">
+      <div className="mb-3 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+        <span>
+          Exibindo <strong className="text-slate-700 dark:text-slate-200">{dadosOrdenados.length}</strong> registro(s)
+        </span>
+
+        {dadosOrdenados.length > 0 && (
+          <button
+            type="button"
+            onClick={exportarCsv}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-[#07519A] dark:border-[#26334D] dark:bg-[#0F172A] dark:text-slate-300 dark:hover:bg-[#1E293B]"
+          >
+            <Download size={13} />
+            Exportar CSV
+          </button>
+        )}
+      </div>
+
       {/* Área com rolagem independente */}
       <div className="max-h-[420px] overflow-auto rounded-lg border border-slate-200 dark:border-[#1E293B]">
         <table className="w-full min-w-[1200px] border-separate border-spacing-0 text-left text-xs">
@@ -99,16 +179,21 @@ export function TabelaProcessos({
               {colunasVisiveis.map((coluna) => (
                 <th
                   key={coluna.chave}
-                  className="sticky top-0 z-10 border-b border-slate-200 bg-[#07519A] px-3 py-3 font-semibold whitespace-nowrap text-white dark:border-[#26334D] dark:bg-[#1E293B] dark:text-slate-200"
+                  onClick={() => alternarOrdenacao(coluna.chave)}
+                  title="Clique para ordenar"
+                  className="sticky top-0 z-10 cursor-pointer border-b border-slate-200 bg-[#07519A] px-3 py-3 font-semibold whitespace-nowrap text-white select-none hover:bg-[#064585] dark:border-[#26334D] dark:bg-[#1E293B] dark:text-slate-200 dark:hover:bg-[#26334D]"
                 >
-                  {coluna.titulo}
+                  <span className="inline-flex items-center gap-1">
+                    {coluna.titulo}
+                    <ArrowUpDown size={11} className={ordenarPor === coluna.chave ? 'opacity-100' : 'opacity-40'} />
+                  </span>
                 </th>
               ))}
             </tr>
           </thead>
 
           <tbody className="divide-y divide-slate-100 dark:divide-[#1E293B]">
-            {dados.map((processo, index) => (
+            {dadosOrdenados.map((processo, index) => (
               <tr
                 key={`${processo.numero_processo}-${processo.referencia_cliente}-${index}`}
                 className="bg-white text-slate-700 transition hover:bg-blue-50/50 dark:bg-[#151D2F] dark:text-slate-200 dark:hover:bg-[#1E293B]/70"
@@ -152,7 +237,7 @@ export function TabelaProcessos({
               </tr>
             ))}
 
-            {dados.length === 0 && (
+            {dadosOrdenados.length === 0 && (
               <tr>
                 <td
                   colSpan={colunasVisiveis.length}
