@@ -187,6 +187,59 @@ export function formatarDataExibicao(
   return `${dia}/${mes}/${ano} ${String(hora).padStart(2, '0')}:${String(minuto).padStart(2, '0')}`
 }
 
+export function calcularProcessosHistorico(
+  dados: ProcessoImportacao[],
+  dataInicio: keyof ProcessoImportacao,
+  dataFim: keyof ProcessoImportacao,
+  slaPorModal: ConfiguracaoSla,
+  calendario: CalendarioOperacional | Record<Modal, CalendarioOperacional> = calendarioPadrao,
+): ProcessoComPrazo[] {
+  return dados
+    .filter((processo) => {
+      const inicio = processo[dataInicio] as string | null
+      const fim = processo[dataFim] as string | null
+
+      return Boolean(inicio?.trim()) && Boolean(fim?.trim())
+    })
+    .map((processo) => {
+      const inicio = processo[dataInicio] as string | null
+      const fim = processo[dataFim] as string | null
+
+      const modal = identificarModal(processo.modal)
+
+      const calendarioSelecionado =
+        'diasConsiderados' in calendario
+          ? calendario
+          : modal
+            ? calendario[modal]
+            : calendarioPadrao
+
+      const horas = calcularHorasUteis(
+        inicio,
+        fim,
+        calendarioSelecionado,
+      )
+
+      const dias = Number((horas / 24).toFixed(2))
+
+      let farol: StatusPrazo = 'Pendente'
+
+      if (inicio && modal) {
+        farol = classificarPrazoPorHoras(
+          horas,
+          slaPorModal[modal],
+        )
+      }
+
+      return {
+        ...processo,
+        horas,
+        dias,
+        farol,
+      }
+    })
+}
+
 export function calcularProcessos(
   dados: ProcessoImportacao[],
   dataInicio: keyof ProcessoImportacao,

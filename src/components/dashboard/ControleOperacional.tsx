@@ -12,6 +12,7 @@ import type {
 
 type ControleOperacionalProps = {
   dados: ProcessoComPrazo[]
+  dadosHistorico?: ProcessoComPrazo[]
   configuracao: ConfiguracaoControle
 }
 
@@ -21,23 +22,28 @@ function normalizarTexto(valor: string | null | undefined): string {
 
 export function ControleOperacional({
   dados,
+  dadosHistorico,
   configuracao,
 }: ControleOperacionalProps) {
+  const [modoVisualizacao, setModoVisualizacao] = useState<'aberto' | 'historico'>('aberto')
   const [planta, setPlanta] = useState('')
   const [modal, setModal] = useState('')
   const [categoria, setCategoria] = useState('')
   const [responsavel, setResponsavel] = useState('')
   const [situacaoPrazo, setSituacaoPrazo] = useState('')
 
+  const baseAtiva =
+    modoVisualizacao === 'historico' && dadosHistorico ? dadosHistorico : dados
+
   const dadosSemSituacao = useMemo(() => {
-    return dados.filter(
+    return baseAtiva.filter(
       (processo) =>
         (!planta || normalizarTexto(processo.planta) === planta) &&
         (!modal || normalizarTexto(processo.modal) === modal) &&
         (!categoria || normalizarTexto(processo.categoria) === categoria) &&
         (!responsavel || normalizarTexto(processo.responsavel) === responsavel),
     )
-  }, [dados, planta, modal, categoria, responsavel])
+  }, [baseAtiva, planta, modal, categoria, responsavel])
 
   const dadosFiltrados = useMemo(() => {
     return dadosSemSituacao.filter(
@@ -67,10 +73,10 @@ export function ControleOperacional({
   }
 
   const opcoes = {
-    planta: [...new Set(dados.map((item) => normalizarTexto(item.planta)).filter(Boolean))],
-    modal: [...new Set(dados.map((item) => normalizarTexto(item.modal)).filter(Boolean))],
-    categoria: [...new Set(dados.map((item) => normalizarTexto(item.categoria)).filter(Boolean))],
-    responsavel: [...new Set(dados.map((item) => normalizarTexto(item.responsavel)).filter(Boolean))],
+    planta: [...new Set(baseAtiva.map((item) => normalizarTexto(item.planta)).filter(Boolean))],
+    modal: [...new Set(baseAtiva.map((item) => normalizarTexto(item.modal)).filter(Boolean))],
+    categoria: [...new Set(baseAtiva.map((item) => normalizarTexto(item.categoria)).filter(Boolean))],
+    responsavel: [...new Set(baseAtiva.map((item) => normalizarTexto(item.responsavel)).filter(Boolean))],
   }
 
   const classesSelect =
@@ -89,9 +95,38 @@ export function ControleOperacional({
           </h2>
         </div>
 
-        <span className="rounded-md bg-blue-50 px-2.5 py-1 text-[11px] font-medium text-[#07519A] dark:bg-[#0F172A] dark:text-[#93C5FD]">
-          Referência: {labelInicio} → {labelFim}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {dadosHistorico && (
+            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-[#26334D] dark:bg-[#0F172A]">
+              <button
+                type="button"
+                onClick={() => setModoVisualizacao('aberto')}
+                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                  modoVisualizacao === 'aberto'
+                    ? 'bg-[#07519A] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                }`}
+              >
+                Em Aberto ({dados.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setModoVisualizacao('historico')}
+                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                  modoVisualizacao === 'historico'
+                    ? 'bg-[#07519A] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                }`}
+              >
+                Concluídos ({dadosHistorico.length})
+              </button>
+            </div>
+          )}
+
+          <span className="rounded-md bg-blue-50 px-2.5 py-1 text-[11px] font-medium text-[#07519A] dark:bg-[#0F172A] dark:text-[#93C5FD]">
+            Referência: {labelInicio} → {labelFim}
+          </span>
+        </div>
       </div>
 
       {/* Filtros locais */}

@@ -1,6 +1,6 @@
 import { ControleOperacional } from '../components/dashboard/ControleOperacional'
 import { mockArmazenagemLeadTimeMetricas } from '../data/mockArmazenagemLeadTimeMetricas'
-import { calcularProcessos, calcularVencimentoArmazenagem, } from '../utils/calcularStatus'
+import { calcularProcessos, calcularProcessosHistorico, calcularVencimentoArmazenagem } from '../utils/calcularStatus'
 import { useProcessos } from '../contexts/ProcessosContext'
 
 import type {
@@ -57,6 +57,17 @@ export function ArmazenagemLeadTime() {
               metrica.calendarioPorModal,
             )
 
+        const dadosHistorico =
+          metrica.titulo === 'VENCIMENTO DE ARMAZENAGEM'
+            ? undefined
+            : calcularProcessosHistorico(
+              dadosFiltrados,
+              metrica.dataInicio,
+              metrica.dataFim,
+              metrica.slaPorModal,
+              metrica.calendarioPorModal,
+            )
+
         const configuracao: ConfiguracaoControle = {
           titulo: metrica.titulo,
           dataInicio: metrica.dataInicio,
@@ -75,6 +86,7 @@ export function ArmazenagemLeadTime() {
 
             <ControleOperacional
               dados={dadosCalculados}
+              dadosHistorico={dadosHistorico}
               configuracao={configuracao}
             />
           </div>

@@ -1,6 +1,6 @@
 import { ControleOperacional } from '../components/dashboard/ControleOperacional'
 import { mockMetricas } from '../data/mockMetricas'
-import { calcularProcessos } from '../utils/calcularStatus'
+import { calcularProcessos, calcularProcessosHistorico } from '../utils/calcularStatus'
 import { useProcessos } from '../contexts/ProcessosContext'
 
 import type {
@@ -49,6 +49,14 @@ export function Indicadores() {
             metrica.calendarioPorModal,
           )
 
+          const dadosHistorico = calcularProcessosHistorico(
+            listaProcessos,
+            metrica.dataInicio,
+            metrica.dataFim,
+            metrica.slaPorModal,
+            metrica.calendarioPorModal,
+          )
+
           const configuracao: ConfiguracaoControle = {
             titulo: metrica.titulo,
             dataInicio: metrica.dataInicio,
@@ -61,6 +69,7 @@ export function Indicadores() {
             <ControleOperacional
               key={metrica.id}
               dados={dadosCalculados}
+              dadosHistorico={dadosHistorico}
               configuracao={configuracao}
             />
           )

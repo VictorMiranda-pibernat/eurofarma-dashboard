@@ -1,6 +1,6 @@
 import { ControleOperacional } from '../components/dashboard/ControleOperacional'
 import { mockLogisticaMetricas } from '../data/mockLogisticaMetricas'
-import { calcularProcessos } from '../utils/calcularStatus'
+import { calcularProcessos, calcularProcessosHistorico } from '../utils/calcularStatus'
 import { useProcessos } from '../contexts/ProcessosContext'
 
 import type {
@@ -67,6 +67,14 @@ export function Logistica() {
             metrica.calendarioPorModal,
           )
 
+          const dadosHistorico = calcularProcessosHistorico(
+            dadosFiltrados,
+            metrica.dataInicio,
+            metrica.dataFim,
+            metrica.slaPorModal,
+            metrica.calendarioPorModal,
+          )
+
           const configuracao: ConfiguracaoControle = {
             titulo: metrica.titulo,
             dataInicio: metrica.dataInicio,
@@ -79,6 +87,7 @@ export function Logistica() {
             <ControleOperacional
               key={metrica.id}
               dados={dadosCalculados}
+              dadosHistorico={dadosHistorico}
               configuracao={configuracao}
             />
           )
