@@ -21,7 +21,7 @@ const atalhos = [
 
 function Home({ onMudarPagina }: HomeProps) {
   return (
-    <main className="relative flex min-h-[calc(100vh-64px)] w-full overflow-hidden bg-white transition-colors duration-200 dark:bg-[#081C38]">
+    <main className="relative flex min-h-[calc(100vh-96px)] w-full overflow-hidden bg-white transition-colors duration-200 dark:bg-[#081C38]">
       {/* Painel azul Pibernat */}
       <section
         className="
