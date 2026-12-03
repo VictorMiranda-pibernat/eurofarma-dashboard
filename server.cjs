@@ -12,7 +12,6 @@ app.use(express.json());
 const bigqueryProjectId = process.env.BIGQUERY_PROJECT_ID || process.env.GOOGLE_CLOUD_PROJECT || 'qualidade-poc';
 const bigqueryLocation = process.env.BIGQUERY_LOCATION || 'southamerica-east1';
 const bigqueryDatasetTable = process.env.BIGQUERY_TABLE || 'warehouse-pibernat.SPA.EUROFARMA_PROCESSOS';
-const bigqueryFallbackTable = 'warehouse-pibernat.SPA.EUROFARMA_CARDS';
 
 const bigquery = new BigQuery({ projectId: bigqueryProjectId });
 
@@ -30,7 +29,6 @@ app.get('/api/health', (req, res) => {
     timestamp: new Date().toISOString(),
     bigqueryProject: bigqueryProjectId,
     table: bigqueryDatasetTable,
-    fallbackTable: bigqueryFallbackTable,
   });
 });
 
@@ -42,7 +40,6 @@ app.get('/api/audit', async (req, res) => {
       billingProject: bigqueryProjectId,
       location: bigqueryLocation,
       tabelaPrincipal: bigqueryDatasetTable,
-      tabelaFallback: bigqueryFallbackTable,
     },
     tentativaProcessosQualidadePoc: null,
     tentativaProcessosWarehousePibernat: null,
@@ -106,10 +103,10 @@ app.get('/api/audit', async (req, res) => {
     relatorio.tentativaProcessosWarehousePibernat = { status: 'erro', erro: err.message };
   }
 
-  // 3. Testa EUROFARMA_CARDS sem deduplicação
+  // 3. Testa EUROFARMA_CARDS sem deduplicação (auditoria)
   try {
     const [rows] = await bigquery.query({
-      query: `SELECT COUNT(*) as total FROM \`${bigqueryFallbackTable}\``,
+      query: `SELECT COUNT(*) as total FROM \`warehouse-pibernat.SPA.EUROFARMA_CARDS\``,
       location: bigqueryLocation,
     });
     relatorio.tentativaCardsSemDeduplicacao = { status: 'sucesso', total: rows[0].total };
@@ -117,7 +114,7 @@ app.get('/api/audit', async (req, res) => {
     relatorio.tentativaCardsSemDeduplicacao = { status: 'erro', erro: err.message };
   }
 
-  // 4. Testa EUROFARMA_CARDS COM a deduplicação de Victor
+  // 4. Testa EUROFARMA_CARDS COM deduplicação (auditoria)
   try {
     const [rows] = await bigquery.query({
       query: `
@@ -125,7 +122,7 @@ app.get('/api/audit', async (req, res) => {
           refer_ncia_cliente,
           refer_ncia_card,
           COUNT(*) as qtd
-        FROM \`${bigqueryFallbackTable}\`
+        FROM \`warehouse-pibernat.SPA.EUROFARMA_CARDS\`
         GROUP BY refer_ncia_cliente, refer_ncia_card
         HAVING count(*) > 1
         ORDER BY qtd DESC
@@ -137,7 +134,7 @@ app.get('/api/audit', async (req, res) => {
     const [rowsDedup] = await bigquery.query({
       query: `
         SELECT COUNT(*) as total FROM (
-          SELECT * FROM \`${bigqueryFallbackTable}\` AS t
+          SELECT * FROM \`warehouse-pibernat.SPA.EUROFARMA_CARDS\` AS t
           QUALIFY
             NULLIF(TRIM(refer_ncia_card), '') IS NULL
             OR ROW_NUMBER() OVER (
@@ -252,96 +249,11 @@ app.get('/api/processos', async (req, res) => {
       ) = 1
   `;
 
-  // 2. Query fallback (EUROFARMA_CARDS) COM DEDUPLICAÇÃO
-  const queryFallback = `
-    SELECT
-      COALESCE(current_phase, 'Pendente') as status,
-      COALESCE(refer_ncia_cliente, '') as referencia_cliente,
-      COALESCE(refer_ncia_card, CAST(card_id AS STRING), refer_ncia_cliente, 'S/N') as numero_processo,
-      COALESCE(respons_vel, 'Não informado') as responsavel,
-      COALESCE(planta_do_importador, 'Não informada') as planta,
-      COALESCE(categoria, 'Geral') as categoria,
-      COALESCE(NULLIF(exportador, ''), NULLIF(nome_do_exportador, ''), 'Não informado') as exportador,
-      COALESCE(modal, 'Marítimo') as modal,
-      CASE WHEN LOWER(COALESCE(tem_li, '')) IN ('sim', 'yes', 'true', '1') THEN TRUE ELSE FALSE END as possui_li,
-
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', data_da_solicita_o) as data_recebimento_pedido,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', recebimento_de_proforma) as data_recebimento_proforma,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', conferencia_de_proforma) as data_conferencia_proforma,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(carga_dispon_vel_na_origem_ajustada_1, carga_dispon_vel_na_origem_1, previs_o_de_disponibilidade_da_carga)) as data_disponibilidade,
-
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', recebimento_de_c_pia_de_documentos_1) as data_recebimento_documentos,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', aprova_o_de_c_pia_de_documentos_1) as data_aprovacao_documentos,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', recebimento_draft_bl_1) as data_recebimento_draft_conhecimento,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', aprova_o_draft_bl_1) as data_aprovacao_draft_conhecimento,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', data_efetiva_de_embarque_1) as data_atd,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(conhecimento_de_embarque_assinado_1, emiss_o_de_conhecimento_de_embarque_1, documentos_recebidos_1)) as data_recebimento_conhecimento_original,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', data_do_protocolo_li_1) as data_protocolo_li,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', data_de_envio_instru_o_de_embarque_1) as data_envio_id,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', data_de_emiss_o_li_1) as data_emissao_li,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', data_de_registro_li_1) as data_pagamento_gru,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', autoriza_o_de_embarque_li_pr) as data_deferimento_li,
-
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', data_de_chegada_da_carga) as data_chegada_ata,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', presen_a_da_carga) as data_presenca,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', data_de_registro_di) as data_registro_di,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', data_do_desembara_o) as data_desembaraco,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', data_de_solicita_o_de_danfe) as data_solicitacao_danfe,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', data_da_emiss_o_danfe) as data_emissao_danfe,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', data_do_recebimento_danfe) as data_recebimento_danfe,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', libera_o_da_carga) as data_liberacao_transporte,
-
-      COALESCE(status_de_libera_o_da_carga, '') as status_liberacao_carga,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', sa_da_do_recinto) as data_saida_recinto,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', chegada_no_destino) as data_chegada_destino,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', data_de_entrega_na_planta) as data_entrega_fabrica,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', data_de_emiss_o_nfse) as data_emissao_nf,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(data_devolu_o_container_1, devolu_o_do_equipamento)) as data_devolucao_container,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', vencimento_de_armazenagem) as data_vencimento_armazenagem,
-
-      free_time_demurrage_1 as free_time_demurrage,
-      refer_ncia_card as referencia_pibernat,
-      respons_vel_abertura as responsavel_abertura,
-      current_phase as status_embarque,
-      nome_do_exportador as nome_exportador,
-      importador_restored as importador,
-      COALESCE(chegada_da_carga_no_eadi, presen_a_da_carga_no_eadi) as recinto_alfandegado,
-      data_parametriza_o as parametrizacao,
-
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', faturado) as data_faturado,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', limite_de_devolu_o_cntr) as data_inicio_demurrage,
-      SAFE_CAST(REGEXP_REPLACE(valor_di_ria_demurrage_usd_1, r'[^0-9.]', '') AS FLOAT64) as valor_demurrage_usd,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(chegada_da_carga_no_eadi, presen_a_da_carga_no_eadi, data_de_recebimento_do_armaz_m)) as data_entrada_recinto
-    FROM \`${bigqueryFallbackTable}\` AS t
-    QUALIFY
-      NULLIF(TRIM(refer_ncia_card), '') IS NULL
-      OR ROW_NUMBER() OVER (
-        PARTITION BY
-          TRIM(refer_ncia_cliente),
-          TRIM(refer_ncia_card)
-        ORDER BY TO_JSON_STRING(t)
-      ) = 1
-  `;
-
   try {
-    let rows;
-    let tabelaUsada = bigqueryDatasetTable;
-
-    try {
-      const [res] = await bigquery.query({
-        query: queryProcessos,
-        location: bigqueryLocation,
-      });
-      rows = res;
-    } catch (procErr) {
-      console.warn(`[BigQuery] Falha ao consultar ${bigqueryDatasetTable} (${procErr.message}). Tentando fallback em ${bigqueryFallbackTable}...`);
-      const [resFallback] = await bigquery.query({
-        query: queryFallback,
-        location: bigqueryLocation,
-      });
-      rows = resFallback;
-      tabelaUsada = bigqueryFallbackTable;
-    }
+    const [rows] = await bigquery.query({
+      query: queryProcessos,
+      location: bigqueryLocation,
+    });
 
     memoryCache = {
       data: rows,
@@ -350,7 +262,7 @@ app.get('/api/processos', async (req, res) => {
 
     res.json({
       origem: 'bigquery',
-      tabela: tabelaUsada,
+      tabela: bigqueryDatasetTable,
       total: rows.length,
       atualizadoEm: new Date(memoryCache.timestamp).toISOString(),
       dados: rows,
@@ -384,5 +296,5 @@ app.use((req, res) => {
 
 app.listen(PORT, () => {
   console.log(`[eurofarma-dashboard] Servidor rodando na porta ${PORT}`);
-  console.log(`[eurofarma-dashboard] BigQuery: ${bigqueryDatasetTable} (fallback: ${bigqueryFallbackTable})`);
+  console.log(`[eurofarma-dashboard] BigQuery: ${bigqueryDatasetTable} (${bigqueryLocation})`);
 });
