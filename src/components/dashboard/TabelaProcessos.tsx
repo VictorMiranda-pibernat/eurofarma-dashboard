@@ -84,7 +84,6 @@ export function TabelaProcessos({
       { chave: 'referencia_cliente', titulo: 'Ref. Cliente' },
       { chave: 'numero_processo', titulo: 'Embarque EASY / ISI' },
       { chave: 'status', titulo: 'Status' },
-      { chave: 'responsavel', titulo: 'Responsável' },
       { chave: 'planta', titulo: 'Planta' },
       { chave: 'exportador', titulo: 'Exportador' },
       { chave: 'modal', titulo: 'Modal' },
@@ -109,6 +108,7 @@ export function TabelaProcessos({
       if (
         c.chave !== 'horas' &&
         c.chave !== 'categoria' &&
+        c.chave !== 'responsavel' &&
         c.chave !== 'dias' &&
         c.chave !== 'farol' &&
         !jaIncluidas.has(c.chave)
