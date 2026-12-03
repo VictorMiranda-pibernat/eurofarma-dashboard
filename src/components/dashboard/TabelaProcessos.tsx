@@ -13,6 +13,7 @@ type TabelaProcessosProps = {
   dataInicio?: keyof ProcessoImportacao
   dataFim?: keyof ProcessoImportacao
   tituloExportacao?: string
+  onSelecionarProcesso?: (processo: ProcessoComPrazo) => void
 }
 
 export const rotulosDatas: Partial<Record<keyof ProcessoImportacao, string>> = {
@@ -64,6 +65,7 @@ export function TabelaProcessos({
   dataInicio,
   dataFim,
   tituloExportacao = 'processos',
+  onSelecionarProcesso,
 }: TabelaProcessosProps) {
   const [ordenarPor, setOrdenarPor] = useState<keyof ProcessoComPrazo | null>('dias')
   const [direcao, setDirecao] = useState<'asc' | 'desc'>('desc')
@@ -153,17 +155,22 @@ export function TabelaProcessos({
   }
 
   return (
-    <div className="mt-5 border-t border-slate-200 pt-4 dark:border-[#1E293B]">
-      <div className="mb-3 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+    <div className="mt-5 border-t border-slate-200 pt-4 dark:border-[#1B4478]">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-blue-200/80">
         <span>
-          Exibindo <strong className="text-slate-700 dark:text-slate-200">{dadosOrdenados.length}</strong> registro(s)
+          Exibindo <strong className="text-slate-700 dark:text-white">{dadosOrdenados.length}</strong> registro(s)
+          {onSelecionarProcesso && dadosOrdenados.length > 0 && (
+            <span className="ml-2 hidden text-[11px] text-slate-400 sm:inline dark:text-blue-300/70">
+              • Clique em uma linha para abrir todos os detalhes
+            </span>
+          )}
         </span>
 
         {dadosOrdenados.length > 0 && (
           <button
             type="button"
             onClick={exportarCsv}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-[#07519A] dark:border-[#26334D] dark:bg-[#0F172A] dark:text-slate-300 dark:hover:bg-[#1E293B]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-[#07519A] dark:border-[#1E4A7D] dark:bg-[#091F3D] dark:text-blue-100 dark:hover:bg-[#14396B]"
           >
             <Download size={13} />
             Exportar CSV
@@ -172,7 +179,7 @@ export function TabelaProcessos({
       </div>
 
       {/* Área com rolagem independente */}
-      <div className="max-h-[420px] overflow-auto rounded-lg border border-slate-200 dark:border-[#1E293B]">
+      <div className="max-h-[420px] overflow-auto rounded-lg border border-slate-200 dark:border-[#1B4478]">
         <table className="w-full min-w-[1200px] border-separate border-spacing-0 text-left text-xs">
           <thead>
             <tr>
@@ -181,7 +188,7 @@ export function TabelaProcessos({
                   key={coluna.chave}
                   onClick={() => alternarOrdenacao(coluna.chave)}
                   title="Clique para ordenar"
-                  className="sticky top-0 z-10 cursor-pointer border-b border-slate-200 bg-[#07519A] px-3 py-3 font-semibold whitespace-nowrap text-white select-none hover:bg-[#064585] dark:border-[#26334D] dark:bg-[#1E293B] dark:text-slate-200 dark:hover:bg-[#26334D]"
+                  className="sticky top-0 z-10 cursor-pointer border-b border-slate-200 bg-[#07519A] px-3 py-3 font-semibold whitespace-nowrap text-white select-none hover:bg-[#064585] dark:border-[#1E4A7D] dark:bg-[#07519A] dark:text-white dark:hover:bg-[#0A62BA]"
                 >
                   <span className="inline-flex items-center gap-1">
                     {coluna.titulo}
@@ -192,11 +199,14 @@ export function TabelaProcessos({
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-slate-100 dark:divide-[#1E293B]">
+          <tbody className="divide-y divide-slate-100 dark:divide-[#1B4478]">
             {dadosOrdenados.map((processo, index) => (
               <tr
                 key={`${processo.numero_processo}-${processo.referencia_cliente}-${index}`}
-                className="bg-white text-slate-700 transition hover:bg-blue-50/50 dark:bg-[#151D2F] dark:text-slate-200 dark:hover:bg-[#1E293B]/70"
+                onClick={() => onSelecionarProcesso?.(processo)}
+                className={`bg-white text-slate-700 transition hover:bg-blue-50/60 dark:bg-[#0E294D] dark:text-blue-50 dark:hover:bg-[#14396B] ${
+                  onSelecionarProcesso ? 'cursor-pointer' : ''
+                }`}
               >
                 {colunasVisiveis.map((coluna) => {
                   const valor = processo[coluna.chave]
@@ -217,7 +227,7 @@ export function TabelaProcessos({
                   return (
                     <td
                       key={coluna.chave}
-                      className="border-b border-slate-100 px-3 py-2.5 whitespace-nowrap dark:border-[#1E293B]"
+                      className="border-b border-slate-100 px-3 py-2.5 whitespace-nowrap dark:border-[#1B4478]"
                     >
                       {ehStatus ? (
                         <span
@@ -241,7 +251,7 @@ export function TabelaProcessos({
               <tr>
                 <td
                   colSpan={colunasVisiveis.length}
-                  className="bg-white py-10 text-center text-slate-400 dark:bg-[#151D2F] dark:text-slate-500"
+                  className="bg-white py-10 text-center text-slate-400 dark:bg-[#0E294D] dark:text-blue-200/60"
                 >
                   Nenhum processo encontrado.
                 </td>

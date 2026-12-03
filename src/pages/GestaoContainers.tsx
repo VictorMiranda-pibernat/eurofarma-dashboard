@@ -35,7 +35,7 @@ export function GestaoContainers() {
                     Gestão de Containers
                 </h1>
 
-                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                <p className="mt-1 text-sm text-slate-500 dark:text-blue-200/80">
                     Acompanhamento da devolução de containers e dos custos
                     e prazos de demurrage.
                 </p>

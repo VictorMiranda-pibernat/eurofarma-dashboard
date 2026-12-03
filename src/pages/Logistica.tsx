@@ -34,7 +34,7 @@ export function Logistica() {
           Logística e Entregas
         </h1>
 
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        <p className="mt-1 text-sm text-slate-500 dark:text-blue-200/80">
           Acompanhamento dos prazos de transporte internacional,
           entrega na fábrica e faturamento dos processos de importação.
         </p>

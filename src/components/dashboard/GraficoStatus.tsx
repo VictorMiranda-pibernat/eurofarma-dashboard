@@ -34,8 +34,8 @@ export function GraficoStatus({ dados }: GraficoStatusProps) {
     .filter((item) => item.value > 0)
 
   return (
-    <div className="flex min-h-[260px] flex-col justify-center rounded-xl border border-slate-200 bg-slate-50/60 p-4 dark:border-[#1E293B] dark:bg-[#0F172A]">
-      <h3 className="mb-2 text-center text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+    <div className="flex min-h-[260px] flex-col justify-center rounded-xl border border-slate-200 bg-slate-50/60 p-4 dark:border-[#1B4478] dark:bg-[#091F3D]">
+      <h3 className="mb-2 text-center text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-blue-100">
         Distribuição por status
       </h3>
 
@@ -62,8 +62,8 @@ export function GraficoStatus({ dados }: GraficoStatusProps) {
 
             <Tooltip
               contentStyle={{
-                background: isDark ? '#0F172A' : '#FFFFFF',
-                border: isDark ? '1px solid #334155' : '1px solid #CBD5E1',
+                background: isDark ? '#091F3D' : '#FFFFFF',
+                border: isDark ? '1px solid #1E4A7D' : '1px solid #CBD5E1',
                 borderRadius: '8px',
                 color: isDark ? '#F8FAFC' : '#0F172A',
                 fontSize: '12px',

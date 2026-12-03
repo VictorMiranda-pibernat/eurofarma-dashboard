@@ -4,6 +4,7 @@ import { RefreshCw, Search } from 'lucide-react'
 import { Indicador } from './Indicador'
 import { GraficoStatus } from './GraficoStatus'
 import { TabelaProcessos, rotulosDatas } from './TabelaProcessos'
+import { ProcessoDetalhesModal } from './ProcessoDetalhesModal'
 
 import type {
   ProcessoComPrazo,
@@ -46,6 +47,7 @@ export function ControleOperacional({
   const [categoria, setCategoria] = useState('')
   const [responsavel, setResponsavel] = useState('')
   const [situacaoPrazo, setSituacaoPrazo] = useState('')
+  const [processoSelecionado, setProcessoSelecionado] = useState<ProcessoComPrazo | null>(null)
 
   const baseAtiva =
     modoVisualizacao === 'historico' && dadosHistorico ? dadosHistorico : dados
@@ -108,21 +110,21 @@ export function ControleOperacional({
   }
 
   const classesSelect =
-    'w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 outline-none transition focus:border-[#07519A] dark:border-[#26334D] dark:bg-[#0F172A] dark:text-slate-200 dark:focus:border-[#60A5FA]'
+    'w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 outline-none transition focus:border-[#07519A] dark:border-[#1E4A7D] dark:bg-[#091F3D] dark:text-blue-50 dark:focus:border-[#60A5FA]'
 
   const labelInicio = rotulosDatas[configuracao.dataInicio] ?? String(configuracao.dataInicio)
   const labelFim = rotulosDatas[configuracao.dataFim] ?? String(configuracao.dataFim)
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-colors duration-200 dark:border-[#1E293B] dark:bg-[#151D2F]">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5 dark:border-[#1E293B]">
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-colors duration-200 dark:border-[#1B4478] dark:bg-[#0E294D]">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5 dark:border-[#1B4478]">
         <div className="flex items-center gap-3">
           <span className="h-6 w-1.5 rounded-full bg-[#07519A] dark:bg-[#60A5FA]" />
           <div>
             <h2 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg dark:text-white">
               {configuracao.titulo}
             </h2>
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] font-medium text-slate-500 dark:text-blue-200/75">
               Referência: {labelInicio} → {labelFim}
             </p>
           </div>
@@ -130,7 +132,7 @@ export function ControleOperacional({
 
         <div className="flex flex-wrap items-center gap-2">
           {dadosHistorico && (
-            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-[#26334D] dark:bg-[#0F172A]">
+            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-[#1E4A7D] dark:bg-[#091F3D]">
               <button
                 type="button"
                 onClick={() => selecionarModo('historico')}
@@ -234,7 +236,7 @@ export function ControleOperacional({
         <button
           onClick={limparFiltros}
           title="Limpar todos os filtros"
-          className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-[#07519A] dark:border-[#26334D] dark:bg-[#0F172A] dark:text-slate-300 dark:hover:bg-[#1E293B]"
+          className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-[#07519A] dark:border-[#1E4A7D] dark:bg-[#091F3D] dark:text-blue-100 dark:hover:bg-[#14396B]"
         >
           <RefreshCw size={14} />
           <span>Limpar</span>
@@ -312,6 +314,14 @@ export function ControleOperacional({
         dataInicio={configuracao.dataInicio}
         dataFim={configuracao.dataFim}
         tituloExportacao={configuracao.titulo}
+        onSelecionarProcesso={setProcessoSelecionado}
+      />
+
+      <ProcessoDetalhesModal
+        processo={processoSelecionado}
+        dataInicio={configuracao.dataInicio}
+        dataFim={configuracao.dataFim}
+        onFechar={() => setProcessoSelecionado(null)}
       />
     </section>
   )

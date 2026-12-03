@@ -21,7 +21,7 @@ const atalhos = [
 
 function Home({ onMudarPagina }: HomeProps) {
   return (
-    <main className="relative flex min-h-[calc(100vh-64px)] w-full overflow-hidden bg-white transition-colors duration-200 dark:bg-[#0B1120]">
+    <main className="relative flex min-h-[calc(100vh-64px)] w-full overflow-hidden bg-white transition-colors duration-200 dark:bg-[#081C38]">
       {/* Painel azul Pibernat */}
       <section
         className="
@@ -85,19 +85,19 @@ function Home({ onMudarPagina }: HomeProps) {
         </p>
       </section>
 
-      {/* Logos Eurofarma e Pibernat */}
+      {/* Logos oficiais Eurofarma e Pibernat */}
       <section className="flex flex-1 flex-col items-center justify-center gap-10 px-6 max-md:hidden">
-        <div className="flex flex-col items-center gap-10 rounded-2xl bg-white p-8 shadow-sm dark:bg-white/95">
+        <div className="flex flex-col items-center gap-9 rounded-2xl border border-slate-100 bg-white p-10 shadow-md">
           <img
-            src="/images/eurofarma_logo.png"
+            src="/images/eurofarma_oficial.svg"
             alt="Eurofarma"
-            className="block h-auto w-56 object-contain"
+            className="block h-auto w-60 object-contain"
           />
-          <div className="h-px w-40 bg-slate-200" />
+          <div className="h-px w-44 bg-slate-200" />
           <img
-            src="/images/piber_logo.png"
+            src="/images/pibernat_logo.svg"
             alt="Pibernat"
-            className="block h-auto w-56 object-contain"
+            className="block h-auto w-60 object-contain"
           />
         </div>
       </section>

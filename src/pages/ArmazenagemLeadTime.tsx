@@ -34,7 +34,7 @@ export function ArmazenagemLeadTime() {
           Armazenagem e Lead Time
         </h1>
 
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        <p className="mt-1 text-sm text-slate-500 dark:text-blue-200/80">
           Acompanhamento dos prazos de armazenagem nos recintos
           alfandegados e do lead time total dos produtos importados.
         </p>
