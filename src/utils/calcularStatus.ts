@@ -61,6 +61,16 @@ function calcularHorasUteis(
 
   if (!dataInicio || !dataFim) return 0
 
+  // Protege contra erros de digitação na base (ex: ano 2926)
+  if (
+    dataInicio.getFullYear() < 2020 ||
+    dataInicio.getFullYear() > 2035 ||
+    dataFim.getFullYear() < 2020 ||
+    dataFim.getFullYear() > 2035
+  ) {
+    return 0
+  }
+
   if (dataFim <= dataInicio) return 0
 
   const feriados = new Set(calendario.feriados)

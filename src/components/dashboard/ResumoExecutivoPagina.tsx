@@ -5,6 +5,7 @@ import {
   Clock,
   Sparkles,
   TrendingUp,
+  X,
 } from 'lucide-react'
 import type { ProcessoComPrazo } from '../../types/controle'
 
@@ -14,11 +15,33 @@ export type ResumoMetricaItem = {
   concluidos: ProcessoComPrazo[]
 }
 
+export type FiltroResumoPagina =
+  | 'todos'
+  | 'concluidos'
+  | 'em_aberto'
+  | 'planta_principal'
+
 type ResumoExecutivoPaginaProps = {
   metricas: ResumoMetricaItem[]
+  filtroAtivo: FiltroResumoPagina
+  onMudarFiltro: (filtro: FiltroResumoPagina, plantaNome?: string) => void
 }
 
-export function ResumoExecutivoPagina({ metricas }: ResumoExecutivoPaginaProps) {
+function calcularMediana(valores: number[]): number | null {
+  if (valores.length === 0) return null
+  const ordenados = [...valores].sort((a, b) => a - b)
+  const meio = Math.floor(ordenados.length / 2)
+  if (ordenados.length % 2 === 0) {
+    return (ordenados[meio - 1] + ordenados[meio]) / 2
+  }
+  return ordenados[meio]
+}
+
+export function ResumoExecutivoPagina({
+  metricas,
+  filtroAtivo,
+  onMudarFiltro,
+}: ResumoExecutivoPaginaProps) {
   const resumo = useMemo(() => {
     const todosAbertos = metricas.flatMap((m) => m.abertos)
     const todosConcluidos = metricas.flatMap((m) => m.concluidos)
@@ -38,13 +61,12 @@ export function ResumoExecutivoPagina({ metricas }: ResumoExecutivoPaginaProps) 
         ? Math.round((noPrazoConcluidos / totalConcluidos) * 100)
         : null
 
-    const tempoMedioDias =
-      totalConcluidos > 0
-        ? (
-            todosConcluidos.reduce((acc, p) => acc + (Number(p.dias) || 0), 0) /
-            totalConcluidos
-          ).toFixed(1)
-        : null
+    // Usa mediana (imune a erros de digitação de datas extremas na base)
+    const diasValidos = todosConcluidos
+      .map((p) => Number(p.dias))
+      .filter((d) => !Number.isNaN(d) && d >= 0 && d <= 365)
+    const medianaDias = calcularMediana(diasValidos)
+    const tempoTipicoDias = medianaDias !== null ? medianaDias.toFixed(1) : null
 
     // Planta com maior volume na etapa
     const mapaPlantas = new Map<string, number>()
@@ -62,7 +84,7 @@ export function ResumoExecutivoPagina({ metricas }: ResumoExecutivoPaginaProps) 
       }
     }
 
-    // Modal predominante nos atrasos (ou no volume)
+    // Modal predominante nos atrasos
     const mapaModais = new Map<string, number>()
     const baseAtrasos = todosAbertos.filter((p) => p.farol === 'Atraso')
     for (const p of baseAtrasos.length > 0 ? baseAtrasos : baseAnalise) {
@@ -78,32 +100,27 @@ export function ResumoExecutivoPagina({ metricas }: ResumoExecutivoPaginaProps) 
       }
     }
 
-    // Gera insights automáticos executivos
     const insights: string[] = []
     if (taxaSla !== null) {
       insights.push(
-        `${taxaSla}% das etapas concluídas (${noPrazoConcluidos} de ${totalConcluidos}) foram entregues dentro do SLA.`,
+        `${taxaSla}% das entregas desta frente cumpriram o prazo de SLA.`,
       )
     }
     if (totalAbertos === 0) {
-      insights.push(
-        'Nenhuma pendência em aberto no momento — operação 100% em dia nesta frente.',
-      )
+      insights.push('Nenhuma pendência em aberto agora — fila 100% zerada.')
     } else if (atrasadosAbertos > 0) {
       insights.push(
-        `${atrasadosAbertos} processo(s) em aberto exigem ação prioritária (farol vermelho)${
-          modalDestaque ? `, com concentração no modal ${modalDestaque.nome}` : ''
+        `${atrasadosAbertos} pendência(s) em atraso${
+          modalDestaque ? ` (maioria no modal ${modalDestaque.nome})` : ''
         }.`,
       )
     } else {
-      insights.push(
-        `${totalAbertos} processo(s) em acompanhamento ativo, sem atrasos críticos no momento.`,
-      )
+      insights.push(`${totalAbertos} pendência(s) em acompanhamento, sem atrasos críticos.`)
     }
     if (plantaDestaque && baseAnalise.length > 0) {
       const pct = Math.round((plantaDestaque.qtd / baseAnalise.length) * 100)
       insights.push(
-        `Planta ${plantaDestaque.nome.replace(/\(\d+-\d+\)/g, '').trim()} representa ${pct}% do volume analisado.`,
+        `${plantaDestaque.nome.replace(/\(\d+-\d+\)/g, '').trim()} concentra ${pct}% do volume.`,
       )
     }
 
@@ -113,20 +130,36 @@ export function ResumoExecutivoPagina({ metricas }: ResumoExecutivoPaginaProps) 
       alertaAbertos,
       totalConcluidos,
       taxaSla,
-      tempoMedioDias,
+      tempoTipicoDias,
       plantaDestaque,
       insights,
     }
   }, [metricas])
 
+  function alternar(alvo: FiltroResumoPagina) {
+    if (filtroAtivo === alvo) {
+      onMudarFiltro('todos')
+    } else {
+      onMudarFiltro(alvo, resumo.plantaDestaque?.nome)
+    }
+  }
+
   return (
     <div className="space-y-3">
-      {/* Cards executivos da página */}
+      {/* Cards executivos interativos */}
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-[#1B4478] dark:bg-[#0E294D]">
+        <button
+          type="button"
+          onClick={() => alternar('concluidos')}
+          className={`rounded-2xl border p-4 text-left shadow-xs transition ${
+            filtroAtivo === 'concluidos'
+              ? 'border-[#07519A] bg-blue-50/80 ring-2 ring-[#07519A]/40 dark:border-[#60A5FA] dark:bg-[#133866] dark:ring-[#60A5FA]/40'
+              : 'border-slate-200 bg-white hover:border-[#07519A]/40 dark:border-[#1B4478] dark:bg-[#0E294D] dark:hover:border-[#60A5FA]/50'
+          }`}
+        >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-blue-200/75">
-              Cumprimento de SLA
+              SLA Atingido (Concluídos)
             </span>
             <CheckCircle2 size={16} className="text-emerald-500" />
           </div>
@@ -135,7 +168,7 @@ export function ResumoExecutivoPagina({ metricas }: ResumoExecutivoPaginaProps) 
               {resumo.taxaSla !== null ? `${resumo.taxaSla}%` : '—'}
             </span>
             <span className="text-xs text-slate-500 dark:text-blue-200/70">
-              ({resumo.totalConcluidos} concluídos)
+              em {metricas.length} etapa(s)
             </span>
           </div>
           {resumo.taxaSla !== null && (
@@ -146,12 +179,23 @@ export function ResumoExecutivoPagina({ metricas }: ResumoExecutivoPaginaProps) 
               />
             </div>
           )}
-        </div>
+          <span className="mt-2 block text-[10px] font-medium text-[#07519A] dark:text-[#93C5FD]">
+            {filtroAtivo === 'concluidos' ? 'Filtro ativo (clique para limpar)' : 'Clique para focar nos concluídos'}
+          </span>
+        </button>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-[#1B4478] dark:bg-[#0E294D]">
+        <button
+          type="button"
+          onClick={() => alternar('em_aberto')}
+          className={`rounded-2xl border p-4 text-left shadow-xs transition ${
+            filtroAtivo === 'em_aberto'
+              ? 'border-[#07519A] bg-blue-50/80 ring-2 ring-[#07519A]/40 dark:border-[#60A5FA] dark:bg-[#133866] dark:ring-[#60A5FA]/40'
+              : 'border-slate-200 bg-white hover:border-[#07519A]/40 dark:border-[#1B4478] dark:bg-[#0E294D] dark:hover:border-[#60A5FA]/50'
+          }`}
+        >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-blue-200/75">
-              Fila em Aberto (Farol)
+              Pendências em Aberto
             </span>
             <AlertTriangle
               size={16}
@@ -166,33 +210,52 @@ export function ResumoExecutivoPagina({ metricas }: ResumoExecutivoPaginaProps) 
               {resumo.atrasadosAbertos > 0
                 ? `${resumo.atrasadosAbertos} em atraso`
                 : resumo.alertaAbertos > 0
-                ? `${resumo.alertaAbertos} em atenção/alerta`
-                : 'sem atrasos críticos'}
+                ? `${resumo.alertaAbertos} em alerta`
+                : 'sem atrasos'}
             </span>
           </div>
-        </div>
+          <span className="mt-3 block text-[10px] font-medium text-[#07519A] dark:text-[#93C5FD]">
+            {filtroAtivo === 'em_aberto' ? 'Mostrando só etapas em aberto' : 'Clique para ver só o que está em aberto'}
+          </span>
+        </button>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-[#1B4478] dark:bg-[#0E294D]">
+        <button
+          type="button"
+          onClick={() => alternar('concluidos')}
+          className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-xs transition hover:border-[#07519A]/40 dark:border-[#1B4478] dark:bg-[#0E294D] dark:hover:border-[#60A5FA]/50"
+        >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-blue-200/75">
-              Tempo Médio da Etapa
+              Tempo Típico (Mediana)
             </span>
             <Clock size={16} className="text-[#07519A] dark:text-[#60A5FA]" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-extrabold text-slate-900 dark:text-white">
-              {resumo.tempoMedioDias !== null ? `${resumo.tempoMedioDias}d` : '—'}
+              {resumo.tempoTipicoDias !== null ? `${resumo.tempoTipicoDias}d` : '—'}
             </span>
             <span className="text-xs text-slate-500 dark:text-blue-200/70">
-              média nos concluídos
+              por etapa concluída
             </span>
           </div>
-        </div>
+          <span className="mt-3 block text-[10px] font-medium text-slate-400 dark:text-blue-200/60">
+            Mediana real (sem distorção de datas)
+          </span>
+        </button>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-[#1B4478] dark:bg-[#0E294D]">
+        <button
+          type="button"
+          disabled={!resumo.plantaDestaque}
+          onClick={() => alternar('planta_principal')}
+          className={`rounded-2xl border p-4 text-left shadow-xs transition disabled:opacity-60 ${
+            filtroAtivo === 'planta_principal'
+              ? 'border-[#07519A] bg-blue-50/80 ring-2 ring-[#07519A]/40 dark:border-[#60A5FA] dark:bg-[#133866] dark:ring-[#60A5FA]/40'
+              : 'border-slate-200 bg-white hover:border-[#07519A]/40 dark:border-[#1B4478] dark:bg-[#0E294D] dark:hover:border-[#60A5FA]/50'
+          }`}
+        >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-blue-200/75">
-              Planta Principal
+              Planta Líder
             </span>
             <TrendingUp size={16} className="text-[#07519A] dark:text-[#60A5FA]" />
           </div>
@@ -207,19 +270,22 @@ export function ResumoExecutivoPagina({ metricas }: ResumoExecutivoPaginaProps) 
             </span>
             <span className="text-xs text-slate-500 dark:text-blue-200/70">
               {resumo.plantaDestaque
-                ? `${resumo.plantaDestaque.qtd} registro(s) nesta etapa`
+                ? `${resumo.plantaDestaque.qtd} registro(s)`
                 : 'Sem registros'}
             </span>
           </div>
-        </div>
+          <span className="mt-2 block text-[10px] font-medium text-[#07519A] dark:text-[#93C5FD]">
+            {filtroAtivo === 'planta_principal' ? 'Filtro ativo (clique para limpar)' : 'Clique para filtrar esta planta'}
+          </span>
+        </button>
       </div>
 
-      {/* Faixa de Insights Automáticos */}
-      {resumo.insights.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-blue-200/80 bg-blue-50/70 px-4 py-2.5 text-xs text-[#07519A] dark:border-[#1E4A7D] dark:bg-[#091F3D] dark:text-blue-100">
+      {/* Faixa de Insights + Indicador de filtro ativo */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200/80 bg-blue-50/70 px-4 py-2.5 text-xs text-[#07519A] dark:border-[#1E4A7D] dark:bg-[#091F3D] dark:text-blue-100">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
           <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-[#07519A] dark:text-[#60A5FA]">
             <Sparkles size={14} />
-            Insights:
+            Resumo:
           </span>
           {resumo.insights.map((texto, idx) => (
             <span key={idx} className="flex items-center gap-1.5">
@@ -228,7 +294,18 @@ export function ResumoExecutivoPagina({ metricas }: ResumoExecutivoPaginaProps) 
             </span>
           ))}
         </div>
-      )}
+
+        {filtroAtivo !== 'todos' && (
+          <button
+            type="button"
+            onClick={() => onMudarFiltro('todos')}
+            className="inline-flex items-center gap-1 rounded-lg bg-[#07519A] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#064585]"
+          >
+            <X size={12} />
+            Limpar filtro do resumo
+          </button>
+        )}
+      </div>
     </div>
   )
 }

@@ -15,6 +15,8 @@ type ControleOperacionalProps = {
   dados: ProcessoComPrazo[]
   dadosHistorico?: ProcessoComPrazo[]
   configuracao: ConfiguracaoControle
+  modoExterno?: 'aberto' | 'historico' | null
+  plantaExterna?: string
 }
 
 function normalizarTexto(valor: string | null | undefined): string {
@@ -25,24 +27,33 @@ export function ControleOperacional({
   dados,
   dadosHistorico,
   configuracao,
+  modoExterno = null,
+  plantaExterna = '',
 }: ControleOperacionalProps) {
   const usuarioAlterouModo = useRef(false)
   const [modoVisualizacao, setModoVisualizacao] = useState<'aberto' | 'historico'>(() =>
-    dados.length === 0 && (dadosHistorico?.length ?? 0) > 0 ? 'historico' : 'aberto',
+    modoExterno ?? (dados.length === 0 && (dadosHistorico?.length ?? 0) > 0 ? 'historico' : 'aberto'),
   )
 
   useEffect(() => {
-    if (!usuarioAlterouModo.current) {
+    if (modoExterno) {
+      usuarioAlterouModo.current = false
+      setModoVisualizacao(modoExterno)
+    } else if (!usuarioAlterouModo.current) {
       if (dados.length === 0 && (dadosHistorico?.length ?? 0) > 0) {
         setModoVisualizacao('historico')
       } else if (dados.length > 0) {
         setModoVisualizacao('aberto')
       }
     }
-  }, [dados.length, dadosHistorico?.length])
+  }, [modoExterno, dados.length, dadosHistorico?.length])
 
   const [busca, setBusca] = useState('')
-  const [planta, setPlanta] = useState('')
+  const [planta, setPlanta] = useState(plantaExterna)
+
+  useEffect(() => {
+    setPlanta(plantaExterna)
+  }, [plantaExterna])
   const [modal, setModal] = useState('')
   const [categoria, setCategoria] = useState('')
   const [responsavel, setResponsavel] = useState('')

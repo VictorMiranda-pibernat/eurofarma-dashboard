@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { ControleOperacional } from '../components/dashboard/ControleOperacional'
-import { ResumoExecutivoPagina } from '../components/dashboard/ResumoExecutivoPagina'
+import { ResumoExecutivoPagina, type FiltroResumoPagina } from '../components/dashboard/ResumoExecutivoPagina'
 import { mockArmazenagemLeadTimeMetricas } from '../data/mockArmazenagemLeadTimeMetricas'
 import { calcularProcessos, calcularProcessosHistorico, calcularVencimentoArmazenagem } from '../utils/calcularStatus'
 import { useProcessos } from '../contexts/ProcessosContext'
@@ -28,6 +28,13 @@ const colunasArmazenagemLeadTime: ColunaTabela[] = [
 export function ArmazenagemLeadTime() {
   const { getProcessosArmazenagem } = useProcessos()
   const baseProcessos = getProcessosArmazenagem()
+  const [filtroResumo, setFiltroResumo] = useState<FiltroResumoPagina>('todos')
+  const [plantaFiltro, setPlantaFiltro] = useState('')
+
+  function handleMudarFiltro(filtro: FiltroResumoPagina, plantaNome?: string) {
+    setFiltroResumo(filtro)
+    setPlantaFiltro(filtro === 'planta_principal' && plantaNome ? plantaNome : '')
+  }
 
   const paineis = useMemo(() => {
     return mockArmazenagemLeadTimeMetricas.map((metrica) => {
@@ -75,6 +82,13 @@ export function ArmazenagemLeadTime() {
     })
   }, [baseProcessos])
 
+  const modoExterno =
+    filtroResumo === 'concluidos'
+      ? 'historico'
+      : filtroResumo === 'em_aberto'
+      ? 'aberto'
+      : null
+
   return (
     <div className="space-y-6">
       <div className="border-l-4 border-[#07519A] pl-4 dark:border-[#60A5FA]">
@@ -88,7 +102,11 @@ export function ArmazenagemLeadTime() {
         </p>
       </div>
 
-      <ResumoExecutivoPagina metricas={paineis} />
+      <ResumoExecutivoPagina
+        metricas={paineis}
+        filtroAtivo={filtroResumo}
+        onMudarFiltro={handleMudarFiltro}
+      />
 
       {paineis.map((painel) => (
         <div key={painel.id} className="space-y-2">
@@ -102,6 +120,8 @@ export function ArmazenagemLeadTime() {
             dados={painel.abertos}
             dadosHistorico={painel.temHistorico ? painel.concluidos : undefined}
             configuracao={painel.configuracao}
+            modoExterno={painel.temHistorico ? modoExterno : null}
+            plantaExterna={plantaFiltro}
           />
         </div>
       ))}

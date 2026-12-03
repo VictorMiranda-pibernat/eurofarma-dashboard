@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { ControleOperacional } from '../components/dashboard/ControleOperacional'
-import { ResumoExecutivoPagina } from '../components/dashboard/ResumoExecutivoPagina'
+import { ResumoExecutivoPagina, type FiltroResumoPagina } from '../components/dashboard/ResumoExecutivoPagina'
 import { mockMetricas } from '../data/mockMetricas'
 import { calcularProcessos, calcularProcessosHistorico } from '../utils/calcularStatus'
 import { useProcessos } from '../contexts/ProcessosContext'
@@ -27,6 +27,13 @@ const colunasIndicadores: ColunaTabela[] = [
 export function Indicadores() {
   const { getProcessosIndicadores } = useProcessos()
   const listaProcessos = getProcessosIndicadores()
+  const [filtroResumo, setFiltroResumo] = useState<FiltroResumoPagina>('todos')
+  const [plantaFiltro, setPlantaFiltro] = useState('')
+
+  function handleMudarFiltro(filtro: FiltroResumoPagina, plantaNome?: string) {
+    setFiltroResumo(filtro)
+    setPlantaFiltro(filtro === 'planta_principal' && plantaNome ? plantaNome : '')
+  }
 
   const paineis = useMemo(() => {
     return mockMetricas
@@ -64,6 +71,18 @@ export function Indicadores() {
       })
   }, [listaProcessos])
 
+  const paineisVisiveis =
+    filtroResumo === 'em_aberto'
+      ? paineis.filter((p) => p.abertos.length > 0)
+      : paineis
+
+  const modoExterno =
+    filtroResumo === 'concluidos'
+      ? 'historico'
+      : filtroResumo === 'em_aberto'
+      ? 'aberto'
+      : null
+
   return (
     <div className="space-y-6">
       <div className="border-l-4 border-[#07519A] pl-4 dark:border-[#60A5FA]">
@@ -76,14 +95,26 @@ export function Indicadores() {
         </p>
       </div>
 
-      <ResumoExecutivoPagina metricas={paineis} />
+      <ResumoExecutivoPagina
+        metricas={paineis}
+        filtroAtivo={filtroResumo}
+        onMudarFiltro={handleMudarFiltro}
+      />
 
-      {paineis.map((painel) => (
+      {paineisVisiveis.length === 0 && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center text-sm font-medium text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+          Nenhuma pendência em aberto nestas etapas — todos os processos já foram concluídos!
+        </div>
+      )}
+
+      {paineisVisiveis.map((painel) => (
         <ControleOperacional
           key={painel.id}
           dados={painel.abertos}
           dadosHistorico={painel.concluidos}
           configuracao={painel.configuracao}
+          modoExterno={modoExterno}
+          plantaExterna={plantaFiltro}
         />
       ))}
     </div>

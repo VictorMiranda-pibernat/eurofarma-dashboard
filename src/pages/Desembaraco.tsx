@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { ControleOperacional } from '../components/dashboard/ControleOperacional'
-import { ResumoExecutivoPagina } from '../components/dashboard/ResumoExecutivoPagina'
+import { ResumoExecutivoPagina, type FiltroResumoPagina } from '../components/dashboard/ResumoExecutivoPagina'
 import { mockDesembaracoMetricas } from '../data/mockDesembaracoMetricas'
 import { calcularProcessos, calcularProcessosHistorico } from '../utils/calcularStatus'
 import { useProcessos } from '../contexts/ProcessosContext'
@@ -28,6 +28,13 @@ const colunasDesembaraco: ColunaTabela[] = [
 export function Desembaraco() {
   const { getProcessosDesembaraco } = useProcessos()
   const baseProcessos = getProcessosDesembaraco()
+  const [filtroResumo, setFiltroResumo] = useState<FiltroResumoPagina>('todos')
+  const [plantaFiltro, setPlantaFiltro] = useState('')
+
+  function handleMudarFiltro(filtro: FiltroResumoPagina, plantaNome?: string) {
+    setFiltroResumo(filtro)
+    setPlantaFiltro(filtro === 'planta_principal' && plantaNome ? plantaNome : '')
+  }
 
   const paineis = useMemo(() => {
     return mockDesembaracoMetricas
@@ -75,6 +82,18 @@ export function Desembaraco() {
       })
   }, [baseProcessos])
 
+  const paineisVisiveis =
+    filtroResumo === 'em_aberto'
+      ? paineis.filter((p) => p.abertos.length > 0)
+      : paineis
+
+  const modoExterno =
+    filtroResumo === 'concluidos'
+      ? 'historico'
+      : filtroResumo === 'em_aberto'
+      ? 'aberto'
+      : null
+
   return (
     <div className="space-y-6">
       <div className="border-l-4 border-[#07519A] pl-4 dark:border-[#60A5FA]">
@@ -88,14 +107,20 @@ export function Desembaraco() {
         </p>
       </div>
 
-      <ResumoExecutivoPagina metricas={paineis} />
+      <ResumoExecutivoPagina
+        metricas={paineis}
+        filtroAtivo={filtroResumo}
+        onMudarFiltro={handleMudarFiltro}
+      />
 
-      {paineis.map((painel) => (
+      {paineisVisiveis.map((painel) => (
         <ControleOperacional
           key={painel.id}
           dados={painel.abertos}
           dadosHistorico={painel.concluidos}
           configuracao={painel.configuracao}
+          modoExterno={modoExterno}
+          plantaExterna={plantaFiltro}
         />
       ))}
     </div>

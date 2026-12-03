@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { ControleOperacional } from '../components/dashboard/ControleOperacional'
-import { ResumoExecutivoPagina } from '../components/dashboard/ResumoExecutivoPagina'
+import { ResumoExecutivoPagina, type FiltroResumoPagina } from '../components/dashboard/ResumoExecutivoPagina'
 import { mockGestaoContainersMetricas } from '../data/mockGestaoContainersMetricas'
 import { calcularProcessos, calcularProcessosHistorico } from '../utils/calcularStatus'
 import { useProcessos } from '../contexts/ProcessosContext'
@@ -28,6 +28,13 @@ const colunasContainers: ColunaTabela[] = [
 export function GestaoContainers() {
   const { getProcessosGestaoContainers } = useProcessos()
   const baseProcessos = getProcessosGestaoContainers()
+  const [filtroResumo, setFiltroResumo] = useState<FiltroResumoPagina>('todos')
+  const [plantaFiltro, setPlantaFiltro] = useState('')
+
+  function handleMudarFiltro(filtro: FiltroResumoPagina, plantaNome?: string) {
+    setFiltroResumo(filtro)
+    setPlantaFiltro(filtro === 'planta_principal' && plantaNome ? plantaNome : '')
+  }
 
   const paineis = useMemo(() => {
     return mockGestaoContainersMetricas
@@ -74,6 +81,13 @@ export function GestaoContainers() {
       })
   }, [baseProcessos])
 
+  const modoExterno =
+    filtroResumo === 'concluidos'
+      ? 'historico'
+      : filtroResumo === 'em_aberto'
+      ? 'aberto'
+      : null
+
   return (
     <div className="space-y-6">
       <div className="border-l-4 border-[#07519A] pl-4 dark:border-[#60A5FA]">
@@ -87,7 +101,11 @@ export function GestaoContainers() {
         </p>
       </div>
 
-      <ResumoExecutivoPagina metricas={paineis} />
+      <ResumoExecutivoPagina
+        metricas={paineis}
+        filtroAtivo={filtroResumo}
+        onMudarFiltro={handleMudarFiltro}
+      />
 
       {paineis.map((painel) => (
         <ControleOperacional
@@ -95,6 +113,8 @@ export function GestaoContainers() {
           dados={painel.abertos}
           dadosHistorico={painel.concluidos}
           configuracao={painel.configuracao}
+          modoExterno={modoExterno}
+          plantaExterna={plantaFiltro}
         />
       ))}
     </div>

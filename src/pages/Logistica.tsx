@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { ControleOperacional } from '../components/dashboard/ControleOperacional'
-import { ResumoExecutivoPagina } from '../components/dashboard/ResumoExecutivoPagina'
+import { ResumoExecutivoPagina, type FiltroResumoPagina } from '../components/dashboard/ResumoExecutivoPagina'
 import { mockLogisticaMetricas } from '../data/mockLogisticaMetricas'
 import { calcularProcessos, calcularProcessosHistorico } from '../utils/calcularStatus'
 import { useProcessos } from '../contexts/ProcessosContext'
@@ -28,6 +28,13 @@ const colunasLogistica: ColunaTabela[] = [
 export function Logistica() {
   const { getProcessosLogistica } = useProcessos()
   const baseProcessos = getProcessosLogistica()
+  const [filtroResumo, setFiltroResumo] = useState<FiltroResumoPagina>('todos')
+  const [plantaFiltro, setPlantaFiltro] = useState('')
+
+  function handleMudarFiltro(filtro: FiltroResumoPagina, plantaNome?: string) {
+    setFiltroResumo(filtro)
+    setPlantaFiltro(filtro === 'planta_principal' && plantaNome ? plantaNome : '')
+  }
 
   const paineis = useMemo(() => {
     return mockLogisticaMetricas
@@ -72,6 +79,13 @@ export function Logistica() {
       })
   }, [baseProcessos])
 
+  const modoExterno =
+    filtroResumo === 'concluidos'
+      ? 'historico'
+      : filtroResumo === 'em_aberto'
+      ? 'aberto'
+      : null
+
   return (
     <div className="space-y-6">
       <div className="border-l-4 border-[#07519A] pl-4 dark:border-[#60A5FA]">
@@ -85,7 +99,11 @@ export function Logistica() {
         </p>
       </div>
 
-      <ResumoExecutivoPagina metricas={paineis} />
+      <ResumoExecutivoPagina
+        metricas={paineis}
+        filtroAtivo={filtroResumo}
+        onMudarFiltro={handleMudarFiltro}
+      />
 
       {paineis.map((painel) => (
         <ControleOperacional
@@ -93,6 +111,8 @@ export function Logistica() {
           dados={painel.abertos}
           dadosHistorico={painel.concluidos}
           configuracao={painel.configuracao}
+          modoExterno={modoExterno}
+          plantaExterna={plantaFiltro}
         />
       ))}
     </div>
