@@ -48,7 +48,27 @@ app.get('/api/audit', async (req, res) => {
     duplicatasEncontradasEmCards: [],
     tabelasEurofarmaExistentes: null,
     viewsEurofarmaExistentes: null,
+    colunasEurofarmaProcessos: null,
   };
+
+  // 0.0 Lista todas as colunas reais de EUROFARMA_PROCESSOS
+  try {
+    const [sampleRows] = await bigquery.query({
+      query: `SELECT TO_JSON_STRING(t) AS row_json FROM \`${bigqueryDatasetTable}\` AS t LIMIT 3`,
+      location: bigqueryLocation,
+    });
+    if (sampleRows.length > 0) {
+      const parsed = sampleRows.map((r) => JSON.parse(r.row_json));
+      const cols = Object.keys(parsed[0]);
+      const nonNullCounts = {};
+      for (const c of cols) {
+        nonNullCounts[c] = parsed.find((p) => p[c] !== null && p[c] !== '')?.[c] ?? null;
+      }
+      relatorio.colunasEurofarmaProcessos = { totalColunas: cols.length, colunas: cols, exemplo: nonNullCounts };
+    }
+  } catch (err) {
+    relatorio.colunasEurofarmaProcessos = { erro: err.message };
+  }
 
   // 0. Lista tabelas existentes em warehouse-pibernat.SPA
   try {
