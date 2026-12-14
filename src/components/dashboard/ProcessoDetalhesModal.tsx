@@ -39,7 +39,8 @@ const gruposTimeline: EtapaGrupo[] = [
   {
     titulo: '1. Pré-Embarque & Documentação',
     campos: [
-      { chave: 'data_recebimento_pedido', label: 'Recebimento do Pedido' },
+      { chave: 'data_recebimento_pedido', label: 'Data da Solicitação' },
+      { chave: 'data_previsao_disponibilidade', label: 'Previsão Disponibilidade' },
       { chave: 'data_recebimento_proforma', label: 'Recebimento Proforma' },
       { chave: 'data_conferencia_proforma', label: 'Conferência Proforma' },
       { chave: 'data_disponibilidade', label: 'Carga Disponível' },

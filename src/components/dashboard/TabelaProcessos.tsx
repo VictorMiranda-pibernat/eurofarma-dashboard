@@ -17,7 +17,8 @@ type TabelaProcessosProps = {
 }
 
 export const rotulosDatas: Partial<Record<keyof ProcessoImportacao, string>> = {
-  data_recebimento_pedido: 'Receb. Pedido',
+  data_recebimento_pedido: 'Data Solicitação',
+  data_previsao_disponibilidade: 'Prev. Disponibilidade',
   data_recebimento_proforma: 'Receb. Proforma',
   data_conferencia_proforma: 'Conf. Proforma',
   data_disponibilidade: 'Disponibilidade',

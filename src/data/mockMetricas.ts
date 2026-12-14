@@ -441,4 +441,115 @@ export const mockMetricas: ConfiguracaoMetrica[] = [
     observacao:
       'Média de deferimento: ANVISA 7 dias; MAPA 30 dias; ANVISA PROC. 1 - 6 dias.',
   },
+
+  {
+    id: 9,
+    titulo: 'AGUARDANDO RETORNO DA DATA DE DISPONIBILIDADE',
+
+    dataInicio: 'data_recebimento_pedido',
+    dataFim: 'data_previsao_disponibilidade',
+
+    slaPorModal: criarSla(
+      [19.2, 24],
+      [38.4, 48],
+      [19.2, 24],
+    ),
+
+    calendarioPorModal: criarCalendarios(
+      calendarioPadrao,
+      calendarioPadrao,
+      calendarioPadrao,
+    ),
+
+    unidadePrazoPorModal: criarUnidades(
+      'dias úteis',
+      'dias úteis',
+      'dias úteis',
+    ),
+
+    ofensor: 'EXPORTADOR / AGENTE',
+    divisao: 'PRONTIDÃO',
+    auditoria: 'Ok',
+    grafico: 'BARRA',
+    origemSla: 'Original',
+
+    justificativa: 'Pedidos com Data da Solicitação preenchida aguardando Previsão de Disponibilidade da Carga.',
+    descricaoInicio: 'Data da Solicitação registrada.',
+    descricaoFim: 'Previsão de Disponibilidade da Carga preenchida.',
+    observacao: 'SLA padrão de Prontidão (24h Aéreo/Rodoviário; 48h Marítimo em dias úteis).',
+  },
+
+  {
+    id: 10,
+    titulo: 'PREVISÃO DE DISPONIBILIDADE',
+
+    dataInicio: 'data_previsao_disponibilidade',
+    dataFim: 'data_disponibilidade',
+
+    slaPorModal: criarSla(
+      [19.2, 24],
+      [38.4, 48],
+      [19.2, 24],
+    ),
+
+    calendarioPorModal: criarCalendarios(
+      calendarioPadrao,
+      calendarioPadrao,
+      calendarioPadrao,
+    ),
+
+    unidadePrazoPorModal: criarUnidades(
+      'dias úteis',
+      'dias úteis',
+      'dias úteis',
+    ),
+
+    ofensor: 'EXPORTADOR / AGENTE',
+    divisao: 'PRONTIDÃO',
+    auditoria: 'Ok',
+    grafico: 'BARRA',
+    origemSla: 'Original',
+
+    justificativa: 'Processos que possuem Previsão de Disponibilidade e ainda não estão disponíveis na origem.',
+    descricaoInicio: 'Previsão de Disponibilidade da Carga registrada.',
+    descricaoFim: 'Carga disponível na origem confirmada.',
+    observacao: 'SLA padrão de Prontidão (24h Aéreo/Rodoviário; 48h Marítimo em dias úteis).',
+  },
+
+  {
+    id: 11,
+    titulo: 'CONTROLE DE CONFERÊNCIA DE PROFORMA',
+
+    dataInicio: 'data_recebimento_pedido',
+    dataFim: 'data_recebimento_proforma',
+
+    slaPorModal: criarSla(
+      [19.2, 24],
+      [38.4, 48],
+      [19.2, 24],
+    ),
+
+    calendarioPorModal: criarCalendarios(
+      calendarioPadrao,
+      calendarioPadrao,
+      calendarioPadrao,
+    ),
+
+    unidadePrazoPorModal: criarUnidades(
+      'dias úteis',
+      'dias úteis',
+      'dias úteis',
+    ),
+
+    ofensor: 'EXPORTADOR / PRONTIDÃO',
+    divisao: 'PRONTIDÃO',
+    auditoria: 'Ok',
+    grafico: 'BARRA',
+    origemSla: 'Original',
+
+    justificativa: 'Acompanhar recebimento da Proforma após a Data da Solicitação (exclui quando Análise de Proforma = Fornecedor recusou-se a enviar).',
+    descricaoInicio: 'Data da Solicitação registrada.',
+    descricaoFim: 'Recebimento de Proforma registrado.',
+    observacao: 'Exclui processos em que Análise de Proforma = "Fornecedor recusou-se a enviar".',
+  },
 ]

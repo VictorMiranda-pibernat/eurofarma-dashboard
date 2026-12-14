@@ -28,8 +28,10 @@ export type ProcessoImportacao = {
 
   // Datas já utilizadas na página Prontidão
   data_recebimento_pedido: string | null
+  data_previsao_disponibilidade?: string | null
   data_recebimento_proforma: string | null
   data_conferencia_proforma: string | null
+  analise_proforma?: string | null
   data_disponibilidade: string | null
   data_efetiva_coleta?: string | null
 

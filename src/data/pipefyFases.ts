@@ -59,9 +59,15 @@ export const colunasPadraoFase: ColunaTabela[] = [
 export const FASES_PIPEFY: DefinicaoFasePipefy[] = [
   {
     nome: 'Prontidão',
-    descricao: 'Disponibilidade da carga e coleta (Pick Up) junto ao agente.',
+    descricao: 'Solicitação, previsão de disponibilidade, coleta (Pick Up) e conferência de proforma.',
     icone: ClipboardCheck,
-    metricas: mockMetricas.filter((m) => [0].includes(m.id)),
+    metricas: mockMetricas.filter((m) => [9, 10, 0, 11].includes(m.id)),
+    filtrarProcessos: (processos, metrica) =>
+      metrica.id === 11
+        ? processos.filter(
+            (p) => !(p.analise_proforma || '').toLowerCase().includes('fornecedor recusou'),
+          )
+        : processos,
   },
   {
     nome: 'Pré Alerta',
