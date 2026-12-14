@@ -172,6 +172,23 @@ app.get('/api/audit', async (req, res) => {
     relatorio.tentativaCardsComDeduplicacao = { status: 'erro', erro: err.message };
   }
 
+  // 5. Lista colunas de Booking, Embarque e Chegada em EUROFARMA_CARDS e EUROFARMA_PROCESSOS
+  try {
+    const [cols] = await bigquery.query({
+      query: `
+        SELECT table_name, column_name, data_type
+        FROM \`warehouse-pibernat.SPA.INFORMATION_SCHEMA.COLUMNS\`
+        WHERE table_name IN ('EUROFARMA_CARDS', 'EUROFARMA_PROCESSOS')
+          AND REGEXP_CONTAINS(LOWER(column_name), r'booking|embarque|chegada|etd|eta|estimad')
+        ORDER BY table_name, column_name
+      `,
+      location: bigqueryLocation,
+    });
+    relatorio.colunasBookingEtdEta = cols;
+  } catch (err) {
+    relatorio.colunasBookingEtdEta = { erro: err.message };
+  }
+
   res.json(relatorio);
 });
 
