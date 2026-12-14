@@ -175,6 +175,47 @@ app.get('/api/audit', async (req, res) => {
   res.json(relatorio);
 });
 
+// Endpoint temporário de auditoria de colunas e volumetria de Prontidão em EUROFARMA_CARDS
+app.get('/api/audit-prontidao', async (req, res) => {
+  try {
+    const [cols] = await bigquery.query({
+      query: `
+        SELECT column_name, data_type
+        FROM \`warehouse-pibernat.SPA.INFORMATION_SCHEMA.COLUMNS\`
+        WHERE table_name = 'EUROFARMA_CARDS'
+          AND REGEXP_CONTAINS(LOWER(column_name), r'solicita|previs|dispon|proforma|coleta|status|refer|fase|phase|pipe')
+        ORDER BY column_name
+      `,
+      location: bigqueryLocation,
+    });
+
+    const colNames = cols.map((c) => c.column_name);
+    const colDisp = colNames.find((c) => c.includes('carga_dispon') || c.includes('disponibilidade'));
+    const colColeta = colNames.find((c) => c.includes('efetiva') && c.includes('coleta'));
+    const colStatus = colNames.find((c) => c === 'status_do_processo' || c === 'status_processo' || c === 'status' || c === 'fase_atual' || c === 'current_phase');
+
+    let resumoDispColeta = null;
+    if (colDisp && colColeta) {
+      const statusExpr = colStatus ? `COALESCE(CAST(${colStatus} AS STRING), '')` : `''`;
+      const [counts] = await bigquery.query({
+        query: `
+          SELECT
+            COUNT(*) AS total_cards,
+            COUNTIF(${colDisp} IS NOT NULL AND ${colColeta} IS NULL) AS abertos_cards,
+            COUNTIF(${colDisp} IS NOT NULL AND ${colColeta} IS NULL AND NOT REGEXP_CONTAINS(UPPER(${statusExpr}), r'CANCELAD|FINALIZAD|CONCLU|ENCERRAD')) AS abertos_ativos_cards
+          FROM \`warehouse-pibernat.SPA.EUROFARMA_CARDS\`
+        `,
+        location: bigqueryLocation,
+      });
+      resumoDispColeta = { colDisp, colColeta, colStatus, counts: counts[0] };
+    }
+
+    res.json({ colunas: cols, resumoDispColeta });
+  } catch (err) {
+    res.status(500).json({ erro: err.message });
+  }
+});
+
 app.get('/api/processos', async (req, res) => {
   const forceRefresh = req.query.refresh === 'true';
   const now = Date.now();
