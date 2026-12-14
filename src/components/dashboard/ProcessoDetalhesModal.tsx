@@ -44,6 +44,7 @@ const gruposTimeline: EtapaGrupo[] = [
       { chave: 'data_recebimento_proforma', label: 'Recebimento Proforma' },
       { chave: 'data_conferencia_proforma', label: 'Conferência Proforma' },
       { chave: 'data_disponibilidade', label: 'Carga Disponível' },
+      { chave: 'data_confirmacao_booking', label: 'Confirmação Booking' },
       { chave: 'data_efetiva_coleta', label: 'Pick Up (Coleta Efetiva)' },
       { chave: 'data_recebimento_documentos', label: 'Recebimento Documentos' },
       { chave: 'data_aprovacao_documentos', label: 'Aprovação Documentos' },
@@ -54,6 +55,7 @@ const gruposTimeline: EtapaGrupo[] = [
   {
     titulo: '2. Embarque & Licença (LI)',
     campos: [
+      { chave: 'data_etd', label: 'Embarque Previsto (ETD)' },
       { chave: 'data_atd', label: 'Embarque Efetivo (ATD)' },
       { chave: 'data_recebimento_conhecimento_original', label: 'Receb. Conhecimento Original' },
       { chave: 'data_envio_id', label: 'Envio Instrução Desembaraço' },
@@ -66,6 +68,7 @@ const gruposTimeline: EtapaGrupo[] = [
   {
     titulo: '3. Chegada, DI & DANFE',
     campos: [
+      { chave: 'data_eta', label: 'Chegada Prevista (ETA)' },
       { chave: 'data_chegada_ata', label: 'Chegada da Carga (ATA)' },
       { chave: 'data_presenca', label: 'Presença de Carga' },
       { chave: 'data_registro_dta', label: 'Registro da DTA' },

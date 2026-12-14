@@ -59,11 +59,15 @@ export const colunasPadraoFase: ColunaTabela[] = [
 export const FASES_PIPEFY: DefinicaoFasePipefy[] = [
   {
     nome: 'Prontidão',
-    descricao: 'Solicitação, previsão de disponibilidade, coleta (Pick Up) e conferência de proforma.',
+    descricao: 'Recebimento e conferência de proforma e previsão de disponibilidade da carga.',
     icone: ClipboardCheck,
-    metricas: mockMetricas.filter((m) => [9, 10, 0, 11].includes(m.id)),
+    metricas: [
+      ...mockMetricas.filter((m) => m.id === 11),
+      ...mockMetricas.filter((m) => m.id === 12),
+      ...mockMetricas.filter((m) => m.id === 9),
+    ],
     filtrarProcessos: (processos, metrica) =>
-      metrica.id === 11
+      metrica.id === 11 || metrica.id === 12
         ? processos.filter(
             (p) => !(p.analise_proforma || '').toLowerCase().includes('fornecedor recusou'),
           )
@@ -71,22 +75,38 @@ export const FASES_PIPEFY: DefinicaoFasePipefy[] = [
   },
   {
     nome: 'Pré Alerta',
-    descricao: 'Recebimento e aprovação de documentos, draft e conhecimento original.',
+    descricao: 'Prontidão da carga, booking, documentos, coleta (Pick Up), draft BL e conhecimento original.',
     icone: BellRing,
-    metricas: mockMetricas.filter((m) => [1, 2, 3].includes(m.id)),
+    metricas: [
+      ...mockMetricas.filter((m) => m.id === 10),
+      ...mockMetricas.filter((m) => m.id === 13),
+      ...mockMetricas.filter((m) => m.id === 14),
+      ...mockMetricas.filter((m) => m.id === 1),
+      ...mockMetricas.filter((m) => m.id === 0),
+      ...mockMetricas.filter((m) => m.id === 15),
+      ...mockMetricas.filter((m) => m.id === 2),
+      ...mockMetricas.filter((m) => m.id === 3),
+    ],
   },
   {
     nome: 'Trânsito Internacional',
-    descricao: 'Acompanhamento de embarque (ATD) até a chegada internacional (ATA).',
+    descricao: 'Embarque (ETD/ATD), envio de instrução de desembaraço, chegada (ETA/ATA) e rota.',
     icone: PlaneTakeoff,
-    metricas: mockLogisticaMetricas.filter((m) => [1].includes(m.id)),
+    metricas: [
+      ...mockMetricas.filter((m) => m.id === 16),
+      ...mockMetricas.filter((m) => m.id === 17),
+      ...mockMetricas.filter((m) => m.id === 18),
+      ...mockLogisticaMetricas.filter((m) => [1].includes(m.id)),
+    ],
   },
   {
     nome: 'Gestão Aduaneira',
-    descricao: 'Presença de carga, controle de DTA, registro DI, desembaraço, DANFE, liberação e armazenagem.',
+    descricao: 'Controle de DTA, presença de carga, registro DI, desembaraço, DANFE, liberação e armazenagem.',
     icone: ShieldCheck,
     metricas: [
-      ...mockDesembaracoMetricas.filter((m) => [2, 12, 13, 3, 4, 5, 6, 7].includes(m.id)),
+      ...mockDesembaracoMetricas.filter((m) => m.id === 12),
+      ...mockDesembaracoMetricas.filter((m) => m.id === 13),
+      ...mockDesembaracoMetricas.filter((m) => [2, 3, 4, 5, 6, 7].includes(m.id)),
       ...mockArmazenagemLeadTimeMetricas.filter((m) => [1].includes(m.id)),
     ],
     filtrarProcessos: (processos, metrica) =>

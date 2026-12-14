@@ -33,6 +33,7 @@ export type ProcessoImportacao = {
   data_conferencia_proforma: string | null
   analise_proforma?: string | null
   data_disponibilidade: string | null
+  data_confirmacao_booking?: string | null
   data_efetiva_coleta?: string | null
 
   // Indicadores da página Indicadores
@@ -40,6 +41,7 @@ export type ProcessoImportacao = {
   data_aprovacao_documentos?: string | null
   data_recebimento_draft_conhecimento?: string | null
   data_aprovacao_draft_conhecimento?: string | null
+  data_etd?: string | null
   data_atd?: string | null
   data_recebimento_conhecimento_original?: string | null
   data_protocolo_li?: string | null
@@ -49,6 +51,7 @@ export type ProcessoImportacao = {
   data_deferimento_li?: string | null
 
   // Etapas de desembaraço e pós-chegada
+  data_eta?: string | null
   data_chegada_ata?: string | null
   data_presenca?: string | null
   processo_com_dta?: boolean | null

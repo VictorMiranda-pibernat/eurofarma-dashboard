@@ -172,23 +172,6 @@ app.get('/api/audit', async (req, res) => {
     relatorio.tentativaCardsComDeduplicacao = { status: 'erro', erro: err.message };
   }
 
-  // 5. Lista colunas de Booking, Embarque e Chegada em EUROFARMA_CARDS e EUROFARMA_PROCESSOS
-  try {
-    const [cols] = await bigquery.query({
-      query: `
-        SELECT table_name, column_name, data_type
-        FROM \`warehouse-pibernat.SPA.INFORMATION_SCHEMA.COLUMNS\`
-        WHERE table_name IN ('EUROFARMA_CARDS', 'EUROFARMA_PROCESSOS')
-          AND REGEXP_CONTAINS(LOWER(column_name), r'booking|embarque|chegada|etd|eta|estimad')
-        ORDER BY table_name, column_name
-      `,
-      location: bigqueryLocation,
-    });
-    relatorio.colunasBookingEtdEta = cols;
-  } catch (err) {
-    relatorio.colunasBookingEtdEta = { erro: err.message };
-  }
-
   res.json(relatorio);
 });
 
@@ -220,7 +203,17 @@ app.get('/api/processos', async (req, res) => {
         MAX(data_efetiva_de_coleta_1) AS data_efetiva_de_coleta_1,
         MAX(recebimento_de_proforma) AS recebimento_de_proforma,
         MAX(conferencia_de_proforma) AS conferencia_de_proforma,
-        ANY_VALUE(NULLIF(TRIM(an_lise_de_proforma), '')) AS an_lise_de_proforma
+        ANY_VALUE(NULLIF(TRIM(an_lise_de_proforma), '')) AS an_lise_de_proforma,
+        MAX(data_de_confirma_o_booking_1) AS data_confirmacao_booking,
+        MAX(data_estimada_de_embarque_1) AS data_etd,
+        MAX(COALESCE(data_estimada_de_chegada_1, data_estimada_de_chegada)) AS data_eta,
+        MAX(recebimento_de_c_pia_de_documentos_1) AS data_recebimento_documentos_cards,
+        MAX(aprova_o_de_c_pia_de_documentos_1) AS data_aprovacao_documentos_cards,
+        MAX(recebimento_draft_bl_1) AS data_recebimento_draft_cards,
+        MAX(aprova_o_draft_bl_1) AS data_aprovacao_draft_cards,
+        MAX(data_efetiva_de_embarque_1) AS data_atd_cards,
+        MAX(data_de_envio_instru_o_de_embarque_1) AS data_envio_id_cards,
+        MAX(data_de_chegada_da_carga) AS data_chegada_ata_cards
       FROM \`warehouse-pibernat.SPA.EUROFARMA_CARDS\`
       WHERE NULLIF(TRIM(refer_ncia_cliente), '') IS NOT NULL
       GROUP BY TRIM(refer_ncia_cliente)
@@ -253,21 +246,24 @@ app.get('/api/processos', async (req, res) => {
         COALESCE(cards_agg.an_lise_de_proforma, '') AS analise_proforma,
 
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(CARGA_DISPONIVEL, cards_agg.carga_dispon_vel_na_origem_1)) AS data_disponibilidade,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', cards_agg.data_confirmacao_booking) AS data_confirmacao_booking,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(DATA_EFETIVA_COLETA, cards_agg.data_efetiva_de_coleta_1)) AS data_efetiva_coleta,
-        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', DOCUMENTOS_RECEBIDOS) AS data_recebimento_documentos,
-        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', APROVACAO_COPIA_DOCUMENTOS) AS data_aprovacao_documentos,
-        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', RECEBIMENTO_DRAFT_BL) AS data_recebimento_draft_conhecimento,
-        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', APROVACAO_DRAFT_BL) AS data_aprovacao_draft_conhecimento,
-        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', DATA_EFETIVA_EMBARQUE) AS data_atd,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(DOCUMENTOS_RECEBIDOS, cards_agg.data_recebimento_documentos_cards)) AS data_recebimento_documentos,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(APROVACAO_COPIA_DOCUMENTOS, cards_agg.data_aprovacao_documentos_cards)) AS data_aprovacao_documentos,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(RECEBIMENTO_DRAFT_BL, cards_agg.data_recebimento_draft_cards)) AS data_recebimento_draft_conhecimento,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(APROVACAO_DRAFT_BL, cards_agg.data_aprovacao_draft_cards)) AS data_aprovacao_draft_conhecimento,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', cards_agg.data_etd) AS data_etd,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(DATA_EFETIVA_EMBARQUE, cards_agg.data_atd_cards)) AS data_atd,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', CONHECIMENTO_EMBARQUE) AS data_recebimento_conhecimento_original,
 
         CAST(NULL AS STRING) AS data_protocolo_li,
-        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', ENVIO_INSTRUCAO_DESEMBARACO) AS data_envio_id,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(ENVIO_INSTRUCAO_DESEMBARACO, cards_agg.data_envio_id_cards)) AS data_envio_id,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', DATA_REALIZADA_IM0068_DATA_EMISSAO_LI) AS data_emissao_li,
         CAST(PAGAMENTO_GRU AS STRING) AS data_pagamento_gru,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', DATA_REALIZADA_IM0079_DEFERIMENTO_LI) AS data_deferimento_li,
 
-        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', DATA_DE_CHEGADA_CARGA) AS data_chegada_ata,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', cards_agg.data_eta) AS data_eta,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(DATA_DE_CHEGADA_CARGA, cards_agg.data_chegada_ata_cards)) AS data_chegada_ata,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', PRESENCA_CARGA) AS data_presenca,
         COALESCE(cards_agg.processo_com_dta, FALSE) AS processo_com_dta,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', cards_agg.registro_da_dta) AS data_registro_dta,
@@ -347,21 +343,24 @@ app.get('/api/processos', async (req, res) => {
       COALESCE(c.an_lise_de_proforma, '') AS analise_proforma,
 
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.carga_dispon_vel_na_origem_1) AS data_disponibilidade,
+      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.data_de_confirma_o_booking_1) AS data_confirmacao_booking,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.data_efetiva_de_coleta_1) AS data_efetiva_coleta,
-      CAST(NULL AS STRING) AS data_recebimento_documentos,
-      CAST(NULL AS STRING) AS data_aprovacao_documentos,
-      CAST(NULL AS STRING) AS data_recebimento_draft_conhecimento,
-      CAST(NULL AS STRING) AS data_aprovacao_draft_conhecimento,
-      CAST(NULL AS STRING) AS data_atd,
+      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.recebimento_de_c_pia_de_documentos_1) AS data_recebimento_documentos,
+      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.aprova_o_de_c_pia_de_documentos_1) AS data_aprovacao_documentos,
+      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.recebimento_draft_bl_1) AS data_recebimento_draft_conhecimento,
+      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.aprova_o_draft_bl_1) AS data_aprovacao_draft_conhecimento,
+      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.data_estimada_de_embarque_1) AS data_etd,
+      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.data_efetiva_de_embarque_1) AS data_atd,
       CAST(NULL AS STRING) AS data_recebimento_conhecimento_original,
 
       CAST(NULL AS STRING) AS data_protocolo_li,
-      CAST(NULL AS STRING) AS data_envio_id,
+      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.data_de_envio_instru_o_de_embarque_1) AS data_envio_id,
       CAST(NULL AS STRING) AS data_emissao_li,
       CAST(NULL AS STRING) AS data_pagamento_gru,
       CAST(NULL AS STRING) AS data_deferimento_li,
 
-      CAST(NULL AS STRING) AS data_chegada_ata,
+      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(c.data_estimada_de_chegada_1, c.data_estimada_de_chegada)) AS data_eta,
+      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.data_de_chegada_da_carga) AS data_chegada_ata,
       CAST(NULL AS STRING) AS data_presenca,
       FALSE AS processo_com_dta,
       CAST(NULL AS STRING) AS data_registro_dta,
