@@ -67,7 +67,7 @@ export const FASES_PIPEFY: DefinicaoFasePipefy[] = [
       ...mockMetricas.filter((m) => m.id === 9),
     ],
     filtrarProcessos: (processos, metrica) =>
-      metrica.id === 11 || metrica.id === 12
+      metrica.id === 11 
         ? processos.filter(
             (p) => !(p.analise_proforma || '').toLowerCase().includes('fornecedor recusou'),
           )

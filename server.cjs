@@ -241,8 +241,8 @@ app.get('/api/processos', async (req, res) => {
         CAST(NULL AS BOOL) AS possui_li,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', cards_agg.data_da_solicita_o) AS data_recebimento_pedido,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', cards_agg.previs_o_de_disponibilidade_da_carga) AS data_previsao_disponibilidade,
-        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', cards_agg.recebimento_de_proforma) AS data_recebimento_proforma,
-        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', cards_agg.conferencia_de_proforma) AS data_conferencia_proforma,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', RECEBIMENTO_PROFORMA) AS data_recebimento_proforma,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', CONFERENCIA_PROFORMA) AS data_conferencia_proforma,
         COALESCE(cards_agg.an_lise_de_proforma, '') AS analise_proforma,
 
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(CARGA_DISPONIVEL, cards_agg.carga_dispon_vel_na_origem_1)) AS data_disponibilidade,
