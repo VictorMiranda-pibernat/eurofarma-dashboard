@@ -1,6 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { ControleOperacional } from '../components/dashboard/ControleOperacional'
-import { ResumoExecutivoPagina, type FiltroResumoPagina } from '../components/dashboard/ResumoExecutivoPagina'
 import { mockGestaoContainersMetricas } from '../data/mockGestaoContainersMetricas'
 import { calcularProcessos, calcularProcessosHistorico } from '../utils/calcularStatus'
 import { useProcessos } from '../contexts/ProcessosContext'
@@ -28,13 +27,6 @@ const colunasContainers: ColunaTabela[] = [
 export function GestaoContainers() {
   const { getProcessosGestaoContainers } = useProcessos()
   const baseProcessos = getProcessosGestaoContainers()
-  const [filtroResumo, setFiltroResumo] = useState<FiltroResumoPagina>('todos')
-  const [plantaFiltro, setPlantaFiltro] = useState('')
-
-  function handleMudarFiltro(filtro: FiltroResumoPagina, plantaNome?: string) {
-    setFiltroResumo(filtro)
-    setPlantaFiltro(filtro === 'planta_principal' && plantaNome ? plantaNome : '')
-  }
 
   const paineis = useMemo(() => {
     return mockGestaoContainersMetricas
@@ -81,13 +73,6 @@ export function GestaoContainers() {
       })
   }, [baseProcessos])
 
-  const modoExterno =
-    filtroResumo === 'concluidos'
-      ? 'historico'
-      : filtroResumo === 'em_aberto'
-      ? 'aberto'
-      : null
-
   return (
     <div className="space-y-6">
       <div className="border-l-4 border-[#07519A] pl-4 dark:border-[#60A5FA]">
@@ -96,16 +81,9 @@ export function GestaoContainers() {
         </h1>
 
         <p className="mt-1 text-sm text-slate-500 dark:text-blue-200/80">
-          Acompanhamento da devolução de containers e dos custos
-          e prazos de demurrage.
+          Farol preventivo de devolução de containers marítimos após entrega na planta.
         </p>
       </div>
-
-      <ResumoExecutivoPagina
-        metricas={paineis}
-        filtroAtivo={filtroResumo}
-        onMudarFiltro={handleMudarFiltro}
-      />
 
       {paineis.map((painel) => (
         <ControleOperacional
@@ -113,8 +91,6 @@ export function GestaoContainers() {
           dados={painel.abertos}
           dadosHistorico={painel.concluidos}
           configuracao={painel.configuracao}
-          modoExterno={modoExterno}
-          plantaExterna={plantaFiltro}
         />
       ))}
     </div>

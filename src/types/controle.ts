@@ -28,9 +28,12 @@ export type ProcessoImportacao = {
 
   // Datas já utilizadas na página Prontidão
   data_recebimento_pedido: string | null
+  data_previsao_disponibilidade?: string | null
   data_recebimento_proforma: string | null
   data_conferencia_proforma: string | null
+  analise_proforma?: string | null
   data_disponibilidade: string | null
+  data_confirmacao_booking?: string | null
   data_efetiva_coleta?: string | null
 
   // Indicadores da página Indicadores
@@ -38,6 +41,7 @@ export type ProcessoImportacao = {
   data_aprovacao_documentos?: string | null
   data_recebimento_draft_conhecimento?: string | null
   data_aprovacao_draft_conhecimento?: string | null
+  data_etd?: string | null
   data_atd?: string | null
   data_recebimento_conhecimento_original?: string | null
   data_protocolo_li?: string | null
@@ -47,8 +51,14 @@ export type ProcessoImportacao = {
   data_deferimento_li?: string | null
 
   // Etapas de desembaraço e pós-chegada
+  data_eta?: string | null
   data_chegada_ata?: string | null
   data_presenca?: string | null
+  processo_com_dta?: boolean | null
+  data_registro_dta?: string | null
+  data_chegada_eadi?: string | null
+  data_presenca_eadi?: string | null
+  data_presenca_registro?: string | null
   data_registro_di?: string | null
   data_desembaraco?: string | null
   data_solicitacao_danfe?: string | null

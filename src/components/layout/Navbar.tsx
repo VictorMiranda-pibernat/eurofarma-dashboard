@@ -1,10 +1,6 @@
 import {
   House,
-  ChartNoAxesCombined,
-  PackageCheck,
-  Truck,
-  Container,
-  Warehouse,
+  LayoutDashboard,
   Database,
   RefreshCw,
   Sun,
@@ -12,6 +8,7 @@ import {
 } from 'lucide-react'
 import { useProcessos } from '../../contexts/ProcessosContext'
 import { useTheme } from '../../contexts/ThemeContext'
+import { FASES_PIPEFY } from '../../data/pipefyFases'
 
 type NavbarProps = {
   paginaAtiva: string
@@ -26,17 +23,18 @@ export function Navbar({
   const { isDark, toggleTheme } = useTheme()
 
   const itens = [
-    { nome: 'Home', icone: House },
-    { nome: 'Indicadores', icone: ChartNoAxesCombined },
-    { nome: 'Desembaraço', icone: PackageCheck },
-    { nome: 'Logística e Entregas', icone: Truck },
-    { nome: 'Gestão de Containers', icone: Container },
-    { nome: 'Armazenagem e Lead Time', icone: Warehouse },
+    { nome: 'Home', rotulo: 'Capa', icone: House },
+    { nome: 'Resumo', rotulo: 'Resumo', icone: LayoutDashboard },
+    ...FASES_PIPEFY.map((f) => ({
+      nome: f.nome,
+      rotulo: f.nome,
+      icone: f.icone,
+    })),
   ]
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white shadow-xs transition-colors duration-200 dark:border-[#163A66] dark:bg-[#05152B]">
-      {/* Linha 1: Logos oficiais integrados + Controles */}
+      {/* Linha 1: Logos oficiais + Controles */}
       <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4 px-6 py-2.5">
         <div className="flex items-center gap-4">
           <button
@@ -58,14 +56,14 @@ export function Navbar({
           </button>
 
           <span className="hidden rounded-md bg-blue-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#07519A] lg:inline-block dark:bg-[#0E294D] dark:text-[#93C5FD]">
-            BI Importação
+            Torre Preventiva • Importação
           </span>
         </div>
 
         <div className="flex shrink-0 items-center gap-2.5">
           <button
             onClick={toggleTheme}
-            title={isDark ? 'Mudar para Modo Claro' : 'Mudar para Modo Escuro (Azul)'}
+            title={isDark ? 'Mudar para Modo Claro' : 'Mudar para Modo Escuro'}
             aria-label={isDark ? 'Mudar para Modo Claro' : 'Mudar para Modo Escuro'}
             className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:border-[#1E4A7D] dark:bg-[#0E294D] dark:text-blue-100 dark:hover:bg-[#14396B]"
           >
@@ -91,7 +89,7 @@ export function Navbar({
               }`}
             />
             <Database size={13} className="text-[#07519A] dark:text-[#60A5FA]" />
-            <span className="font-medium">
+            <span className="font-medium tabular-nums">
               {origem === 'mock' ? 'Modo Mock' : `${total} processos`}
             </span>
           </div>
@@ -107,7 +105,7 @@ export function Navbar({
         </div>
       </div>
 
-      {/* Linha 2: Abas de navegação sem barra de rolagem */}
+      {/* Linha 2: Abas de navegação no superior */}
       <div className="border-t border-slate-100 bg-slate-50/70 dark:border-[#123057] dark:bg-[#081C38]/80">
         <nav className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-1.5 px-6 py-1.5">
           {itens.map((item) => {
@@ -125,7 +123,7 @@ export function Navbar({
                 }`}
               >
                 <Icon size={14} />
-                {item.nome}
+                {item.rotulo}
               </button>
             )
           })}

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { ControleOperacional } from '../components/dashboard/ControleOperacional'
-import { ResumoExecutivoPagina, type FiltroResumoPagina } from '../components/dashboard/ResumoExecutivoPagina'
+import { SeletorEtapas } from '../components/dashboard/SeletorEtapas'
 import { mockMetricas } from '../data/mockMetricas'
 import { calcularProcessos, calcularProcessosHistorico } from '../utils/calcularStatus'
 import { useProcessos } from '../contexts/ProcessosContext'
@@ -27,13 +27,7 @@ const colunasIndicadores: ColunaTabela[] = [
 export function Indicadores() {
   const { getProcessosIndicadores } = useProcessos()
   const listaProcessos = getProcessosIndicadores()
-  const [filtroResumo, setFiltroResumo] = useState<FiltroResumoPagina>('todos')
-  const [plantaFiltro, setPlantaFiltro] = useState('')
-
-  function handleMudarFiltro(filtro: FiltroResumoPagina, plantaNome?: string) {
-    setFiltroResumo(filtro)
-    setPlantaFiltro(filtro === 'planta_principal' && plantaNome ? plantaNome : '')
-  }
+  const [etapaSelecionada, setEtapaSelecionada] = useState<number | null>(null)
 
   const paineis = useMemo(() => {
     return mockMetricas
@@ -72,16 +66,9 @@ export function Indicadores() {
   }, [listaProcessos])
 
   const paineisVisiveis =
-    filtroResumo === 'em_aberto'
-      ? paineis.filter((p) => p.abertos.length > 0)
+    etapaSelecionada !== null
+      ? paineis.filter((p) => p.id === etapaSelecionada)
       : paineis
-
-  const modoExterno =
-    filtroResumo === 'concluidos'
-      ? 'historico'
-      : filtroResumo === 'em_aberto'
-      ? 'aberto'
-      : null
 
   return (
     <div className="space-y-6">
@@ -91,21 +78,19 @@ export function Indicadores() {
         </h1>
 
         <p className="mt-1 text-sm text-slate-500 dark:text-blue-200/80">
-          Acompanhamento dos prazos e SLAs dos processos de importação.
+          Farol preventivo das etapas de pré-embarque e documentação (processos em aberto).
         </p>
       </div>
 
-      <ResumoExecutivoPagina
-        metricas={paineis}
-        filtroAtivo={filtroResumo}
-        onMudarFiltro={handleMudarFiltro}
+      <SeletorEtapas
+        etapas={paineis.map((p) => ({
+          id: p.id,
+          titulo: p.titulo,
+          qtdAbertos: p.abertos.length,
+        }))}
+        etapaSelecionada={etapaSelecionada}
+        onSelecionar={setEtapaSelecionada}
       />
-
-      {paineisVisiveis.length === 0 && (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center text-sm font-medium text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
-          Nenhuma pendência em aberto nestas etapas — todos os processos já foram concluídos!
-        </div>
-      )}
 
       {paineisVisiveis.map((painel) => (
         <ControleOperacional
@@ -113,8 +98,6 @@ export function Indicadores() {
           dados={painel.abertos}
           dadosHistorico={painel.concluidos}
           configuracao={painel.configuracao}
-          modoExterno={modoExterno}
-          plantaExterna={plantaFiltro}
         />
       ))}
     </div>

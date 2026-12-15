@@ -1,35 +1,24 @@
 import { useMemo } from 'react'
 import {
-  ChartNoAxesCombined,
-  PackageCheck,
-  Truck,
-  Container,
-  Warehouse,
   ArrowRight,
   Activity,
   CheckCircle2,
   Building2,
   Layers,
+  LayoutDashboard,
 } from 'lucide-react'
 import { useProcessos } from '../contexts/ProcessosContext'
 import { isProcessoFinalizadoOuCancelado } from '../utils/calcularStatus'
+import { FASES_PIPEFY, calcularPaineisFase } from '../data/pipefyFases'
 
 type HomeProps = {
   onMudarPagina?: (pagina: string) => void
 }
 
-const atalhos = [
-  { nome: 'Indicadores', desc: 'Pré-embarque e documentos', icone: ChartNoAxesCombined },
-  { nome: 'Desembaraço', desc: 'Chegada, DI, DANFE e liberação', icone: PackageCheck },
-  { nome: 'Logística e Entregas', desc: 'Trânsito internacional e rotas', icone: Truck },
-  { nome: 'Gestão de Containers', desc: 'Devolução de equipamentos', icone: Container },
-  { nome: 'Armazenagem e Lead Time', desc: 'Recinto e tempo total', icone: Warehouse },
-]
-
 function Home({ onMudarPagina }: HomeProps) {
   const { processos } = useProcessos()
 
-  const kpis = useMemo(() => {
+  const resumo = useMemo(() => {
     const total = processos.length
     const concluidos = processos.filter((p) =>
       isProcessoFinalizadoOuCancelado(p.status),
@@ -38,127 +27,192 @@ function Home({ onMudarPagina }: HomeProps) {
     const plantas = new Set(
       processos.map((p) => p.planta?.trim()).filter((p) => p && p !== 'Não informada'),
     ).size
-    return { total, concluidos, ativos, plantas }
+
+    const fases = FASES_PIPEFY.map((fase) => {
+      const paineis = calcularPaineisFase(fase, processos)
+      const abertos = paineis.reduce((acc, p) => acc + p.abertos.length, 0)
+      return {
+        nome: fase.nome,
+        desc: fase.descricao,
+        icone: fase.icone,
+        abertos,
+      }
+    })
+
+    const totalAbertos = fases.reduce((acc, f) => acc + f.abertos, 0)
+
+    return { total, concluidos, ativos, plantas, fases, totalAbertos }
   }, [processos])
 
   return (
     <main className="relative flex min-h-[calc(100vh-96px)] w-full overflow-hidden bg-white transition-colors duration-200 dark:bg-[#081C38]">
-      {/* Painel azul Pibernat */}
+      {/* Painel azul Pibernat (Capa) */}
       <section
         className="
-          relative z-10 flex w-[68%] flex-col justify-between
+          relative z-10 flex w-[64%] flex-col justify-between
           bg-gradient-to-br from-[#07519A] via-[#064585] to-[#042F5C]
-          px-[7%] py-10
+          px-[6%] py-10
           rounded-br-[32%_100%]
           shadow-[12px_5px_24px_rgba(7,81,154,0.28)]
-          max-md:w-full
-          max-md:rounded-br-[45%_20%]
-          max-md:px-6
-          max-md:py-8
+          max-lg:w-full
+          max-lg:rounded-br-[45%_16%]
+          max-lg:px-6
+          max-lg:py-8
         "
       >
         <div className="my-auto space-y-5">
           <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-[#BFDBFE]">
-            Pibernat Logística • Torre de Controle Eurofarma
+            Pibernat Logística • Torre Preventiva Eurofarma
           </div>
 
-          <h1 className="flex flex-col text-[clamp(36px,4.6vw,58px)] font-extrabold leading-[1.05] tracking-[-1.5px] text-white">
+          <h1 className="flex flex-col text-[clamp(36px,4.5vw,56px)] font-extrabold leading-[1.05] tracking-[-1.5px] text-white">
             <span>Dashboard</span>
             <span className="text-[#91A9E6]">Importação</span>
           </h1>
 
           <p className="max-w-lg text-sm leading-relaxed text-blue-100/90">
-            Farol operacional em tempo real com monitoramento de SLAs por modal,
-            etapas aduaneiras, devolução de containers e vencimento de armazenagem.
+            Torre preventiva organizada pelas mesmas fases do Pipefy, com foco no que
+            está em aberto e pendente de preenchimento em cada etapa da importação.
           </p>
 
-          {/* Resumo ao vivo da Torre de Controle */}
+          {/* Resumo ao vivo */}
           <div className="grid max-w-2xl grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <div className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 backdrop-blur-xs">
+            <button
+              type="button"
+              onClick={() => onMudarPagina?.('Resumo')}
+              className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 text-left backdrop-blur-xs transition hover:-translate-y-0.5 hover:border-white/35 hover:bg-white/20"
+            >
               <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-blue-200">
                 <Layers size={12} /> Total Base
               </div>
-              <div className="mt-1 text-xl font-extrabold text-white">
-                {kpis.total || '—'}
+              <div className="mt-1 text-2xl font-bold tabular-nums text-white">
+                {resumo.total}
               </div>
-            </div>
+            </button>
 
-            <div className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 backdrop-blur-xs">
-              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-amber-200">
+            <button
+              type="button"
+              onClick={() => onMudarPagina?.('Resumo')}
+              className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 text-left backdrop-blur-xs transition hover:-translate-y-0.5 hover:border-white/35 hover:bg-white/20"
+            >
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-blue-200">
                 <Activity size={12} /> Em Andamento
               </div>
-              <div className="mt-1 text-xl font-extrabold text-white">
-                {kpis.total ? kpis.ativos : '—'}
+              <div className="mt-1 text-2xl font-bold tabular-nums text-white">
+                {resumo.ativos}
               </div>
-            </div>
+            </button>
 
-            <div className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 backdrop-blur-xs">
-              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-200">
+            <button
+              type="button"
+              onClick={() => onMudarPagina?.('Resumo')}
+              className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 text-left backdrop-blur-xs transition hover:-translate-y-0.5 hover:border-white/35 hover:bg-white/20"
+            >
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-blue-200">
                 <CheckCircle2 size={12} /> Concluídos
               </div>
-              <div className="mt-1 text-xl font-extrabold text-white">
-                {kpis.total ? kpis.concluidos : '—'}
+              <div className="mt-1 text-2xl font-bold tabular-nums text-white">
+                {resumo.concluidos}
               </div>
-            </div>
+            </button>
 
-            <div className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 backdrop-blur-xs">
+            <button
+              type="button"
+              onClick={() => onMudarPagina?.('Resumo')}
+              className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 text-left backdrop-blur-xs transition hover:-translate-y-0.5 hover:border-white/35 hover:bg-white/20"
+            >
               <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-blue-200">
                 <Building2 size={12} /> Plantas
               </div>
-              <div className="mt-1 text-xl font-extrabold text-white">
-                {kpis.total ? kpis.plantas : '—'}
+              <div className="mt-1 text-2xl font-bold tabular-nums text-white">
+                {resumo.plantas}
               </div>
-            </div>
+            </button>
           </div>
 
-          {onMudarPagina && (
-            <div className="grid max-w-2xl grid-cols-1 gap-2.5 pt-1 sm:grid-cols-2 lg:grid-cols-3">
-              {atalhos.map((item) => {
-                const Icon = item.icone
-                return (
-                  <button
-                    key={item.nome}
-                    onClick={() => onMudarPagina(item.nome)}
-                    className="group flex items-center justify-between rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 text-left backdrop-blur-xs transition hover:border-white/35 hover:bg-white/20"
-                  >
-                    <div className="flex items-center gap-2.5 overflow-hidden">
-                      <Icon size={16} className="shrink-0 text-[#91A9E6]" />
-                      <div className="truncate">
-                        <div className="truncate text-xs font-semibold text-white">
-                          {item.nome}
-                        </div>
-                        <div className="truncate text-[11px] text-blue-100/75">
-                          {item.desc}
-                        </div>
-                      </div>
-                    </div>
-                    <ArrowRight size={13} className="shrink-0 text-white/60 transition group-hover:translate-x-0.5 group-hover:text-white" />
-                  </button>
-                )
-              })}
-            </div>
-          )}
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={() => onMudarPagina?.('Resumo')}
+              className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-[#07519A] shadow-md transition hover:-translate-y-0.5 hover:bg-blue-50"
+            >
+              <LayoutDashboard size={16} />
+              Ver Resumo das Fases
+              <ArrowRight size={15} />
+            </button>
+          </div>
         </div>
 
-        <p className="mt-6 text-xs font-semibold tracking-wide text-blue-100/80">
-          BI de Gerenciamento | Importação • Integrado em tempo real com BigQuery
-        </p>
+        <div className="mt-6 flex items-center gap-5 pt-4 text-xs text-blue-200/70">
+          <img
+            src="/images/pibernat_logo_white.svg"
+            alt="Pibernat Logística"
+            className="h-6 w-auto opacity-90"
+          />
+          <span className="h-4 w-px bg-white/20" />
+          <img
+            src="/images/eurofarma_oficial_white.svg"
+            alt="Eurofarma"
+            className="h-5 w-auto opacity-90"
+          />
+        </div>
       </section>
 
-      {/* Logos oficiais Eurofarma e Pibernat */}
-      <section className="flex flex-1 flex-col items-center justify-center gap-10 px-6 max-md:hidden">
-        <div className="flex flex-col items-center gap-10 rounded-3xl border border-slate-200/80 bg-white px-12 py-12 shadow-xl shadow-blue-950/10">
-          <img
-            src="/images/eurofarma_oficial.svg"
-            alt="Eurofarma"
-            className="block h-auto w-64 object-contain"
-          />
-          <div className="h-px w-48 bg-slate-200" />
-          <img
-            src="/images/pibernat_logo.svg"
-            alt="Pibernat"
-            className="block h-auto w-64 object-contain"
-          />
+      {/* Painel direito: Acesso rápido às 7 fases do Pipefy */}
+      <section className="flex w-[36%] flex-col justify-center bg-white px-7 py-8 transition-colors duration-200 dark:bg-[#081C38] max-lg:w-full">
+        <div className="mx-auto w-full max-w-md space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-blue-200/60">
+              Fases do Pipefy ({resumo.fases.length})
+            </h2>
+            <span className="text-xs font-semibold text-[#07519A] dark:text-[#60A5FA]">
+              {resumo.totalAbertos} pendências
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            {resumo.fases.map((fase) => {
+              const Icon = fase.icone
+              return (
+                <button
+                  key={fase.nome}
+                  type="button"
+                  onClick={() => onMudarPagina?.(fase.nome)}
+                  className="group flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-slate-50/70 px-3.5 py-2.5 text-left transition hover:-translate-y-0.5 hover:border-[#07519A]/40 hover:bg-blue-50/60 dark:border-[#1B4478] dark:bg-[#0E294D] dark:hover:border-[#60A5FA] dark:hover:bg-[#14396B]"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#07519A]/10 text-[#07519A] dark:bg-[#14396B] dark:text-[#60A5FA]">
+                      <Icon size={16} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-bold text-slate-800 dark:text-white">
+                        {fase.nome}
+                      </div>
+                      <div className="truncate text-[11px] text-slate-500 dark:text-blue-200/70">
+                        {fase.desc}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                        fase.abertos > 0
+                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                          : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      }`}
+                    >
+                      {fase.abertos > 0 ? `${fase.abertos} abertos` : 'Em dia'}
+                    </span>
+                    <ArrowRight
+                      size={14}
+                      className="text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-[#07519A] dark:group-hover:text-white"
+                    />
+                  </div>
+                </button>
+              )
+            })}
+          </div>
         </div>
       </section>
     </main>
