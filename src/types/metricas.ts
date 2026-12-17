@@ -65,4 +65,5 @@ export type ConfiguracaoMetrica = {
   descricaoInicio: string
   descricaoFim: string
   observacao: string
+  excluirQuando?: (processo: ProcessoImportacao) => boolean
 }

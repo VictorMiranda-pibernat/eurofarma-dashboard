@@ -11,45 +11,27 @@ import {
   startOfDay,
 } from 'date-fns'
 
-import type {
-  ProcessoImportacao,
-  ProcessoComPrazo,
-  StatusPrazo,
-} from '../types/controle'
-
-import type {
-  ConfiguracaoSla,
-  Modal,
-  CalendarioOperacional,
-} from '../types/metricas'
-
+import type { ProcessoImportacao, ProcessoComPrazo, StatusPrazo } from '../types/controle'
+import type { ConfiguracaoSla, Modal, CalendarioOperacional } from '../types/metricas'
 import { calendarioPadrao } from '../types/metricas'
 import { obterFeriadosDoPeriodo } from './calendarioFeriados'
 
 function converterData(valor: string | null): Date | null {
   if (!valor) return null
-
   const valorLimpo = valor.trim()
-
   if (!valorLimpo) return null
 
-  // Data brasileira: DD/MM/AAAA
   if (/^\d{2}\/\d{2}\/\d{4}$/.test(valorLimpo)) {
     const data = parse(valorLimpo, 'dd/MM/yyyy', new Date())
-
     return isValid(data) ? data : null
   }
 
-  // Data ISO sem horário: AAAA-MM-DD
   if (/^\d{4}-\d{2}-\d{2}$/.test(valorLimpo)) {
     const data = parseISO(valorLimpo)
-
     return isValid(data) ? data : null
   }
 
-  // Data ISO com horário
   const data = new Date(valorLimpo)
-
   return isValid(data) ? data : null
 }
 
@@ -57,151 +39,80 @@ function formatarData(data: Date): string {
   return format(data, 'yyyy-MM-dd')
 }
 
-function obterFeriados(
-  calendario: CalendarioOperacional,
-  dataInicio: Date,
-  dataFim: Date,
-): Set<string> {
+function obterFeriados(calendario: CalendarioOperacional, dataInicio: Date, dataFim: Date): Set<string> {
   const feriados = new Set(calendario.feriados)
 
-  // Calendários corridos não recebem feriados automáticos.
-  if (!calendario.feriadosAutomaticos) {
-    return feriados
-  }
+  if (!calendario.feriadosAutomaticos) return feriados
 
-  const anoInicial = dataInicio.getFullYear()
-  const anoFinal = dataFim.getFullYear()
-
-  const feriadosAutomaticos = obterFeriadosDoPeriodo(
-    anoInicial,
-    anoFinal,
-  )
-
-  feriadosAutomaticos.forEach((data) => {
-    feriados.add(data)
-  })
-
+  obterFeriadosDoPeriodo(dataInicio.getFullYear(), dataFim.getFullYear()).forEach(data => feriados.add(data))
   return feriados
 }
 
-function calcularHorasUteis(
-  inicio: string | null,
-  fim: string | null,
-  calendario: CalendarioOperacional,
-): number {
+function calcularHorasUteis(inicio: string | null, fim: string | null, calendario: CalendarioOperacional): number {
   const dataInicio = converterData(inicio)
   const dataFim = fim ? converterData(fim) : new Date()
 
-  if (!dataInicio || !dataFim) return 0
-  if (!isValid(dataInicio) || !isValid(dataFim)) return 0
+  if (!dataInicio || !dataFim || !isValid(dataInicio) || !isValid(dataFim)) return 0
 
-  // Protege contra erros de digitação na base (ex: ano 2926)
-  if (
-    dataInicio.getFullYear() < 2020 ||
-    dataInicio.getFullYear() > 2035 ||
-    dataFim.getFullYear() < 2020 ||
-    dataFim.getFullYear() > 2035
-  ) {
-    return 0
-  }
-  
+  if ([dataInicio, dataFim].some(data => data.getFullYear() < 2020 || data.getFullYear() > 2035)) return 0
   if (!isBefore(dataInicio, dataFim)) return 0
 
-  const feriados = obterFeriados(
-    calendario,
-    dataInicio,
-    dataFim,
-  )
-
+  const feriados = obterFeriados(calendario, dataInicio, dataFim)
   let totalMilissegundos = 0
-
   let diaAtual = startOfDay(dataInicio)
 
   while (isBefore(diaAtual, dataFim)) {
     const diaSemana = diaAtual.getDay()
-    const dataFormatada = formatarData(diaAtual)
-
-    const diaConsiderado =
-      calendario.diasConsiderados.includes(diaSemana) &&
-      !feriados.has(dataFormatada)
+    const diaConsiderado = calendario.diasConsiderados.includes(diaSemana) && !feriados.has(formatarData(diaAtual))
 
     if (diaConsiderado) {
-      const inicioDoDia = diaAtual
-      const fimDoDia = addDays(inicioDoDia, 1)
-
-      const inicioContagem = max([
-        dataInicio,
-        inicioDoDia,
-      ])
-
-      const fimContagem = min([
-        dataFim,
-        fimDoDia,
-      ])
+      const inicioContagem = max([dataInicio, diaAtual])
+      const fimContagem = min([dataFim, addDays(diaAtual, 1)])
 
       if (isBefore(inicioContagem, fimContagem)) {
-        totalMilissegundos += differenceInMilliseconds(
-          fimContagem,
-          inicioContagem,
-        )
+        totalMilissegundos += differenceInMilliseconds(fimContagem, inicioContagem)
       }
     }
 
     diaAtual = addDays(diaAtual, 1)
   }
 
-  const horas = totalMilissegundos / (1000 * 60 * 60)
-
-  return Number(horas.toFixed(2))
+  return Number((totalMilissegundos / (1000 * 60 * 60)).toFixed(2))
 }
 
 function identificarModal(modal: string): Modal | null {
   const valor = modal.trim().toLowerCase()
 
-  if (valor === 'aéreo' || valor === 'aereo') {
-    return 'Aéreo'
-  }
-
-  if (valor === 'marítimo' || valor === 'maritimo') {
-    return 'Marítimo'
-  }
-
-  if (valor === 'rodoviário' || valor === 'rodoviario') {
-    return 'Rodoviário'
-  }
+  if (valor === 'aéreo' || valor === 'aereo') return 'Aéreo'
+  if (valor === 'marítimo' || valor === 'maritimo') return 'Marítimo'
+  if (valor === 'rodoviário' || valor === 'rodoviario') return 'Rodoviário'
 
   return null
+}
+
+function selecionarCalendario(
+  calendario: CalendarioOperacional | Record<Modal, CalendarioOperacional>,
+  modal: Modal | null,
+): CalendarioOperacional {
+  return 'diasConsiderados' in calendario
+    ? calendario
+    : modal ? calendario[modal] : calendarioPadrao
 }
 
 export function classificarPrazoPorHoras(
   horas: number,
   faixas: ConfiguracaoSla[keyof ConfiguracaoSla],
 ): StatusPrazo {
-  if (horas <= faixas.verdeAteHoras) {
-    return 'Dentro do Prazo'
-  }
-
-  if (horas <= faixas.atencaoAteHoras) {
-    return 'Atenção'
-  }
-
-  if (horas <= faixas.alertaAteHoras) {
-    return 'Alerta'
-  }
-
+  if (horas <= faixas.verdeAteHoras) return 'Dentro do Prazo'
+  if (horas <= faixas.atencaoAteHoras) return 'Atenção'
+  if (horas <= faixas.alertaAteHoras) return 'Alerta'
   return 'Atraso'
 }
 
-export function isProcessoFinalizadoOuCancelado(
-  status: string | null | undefined,
-): boolean {
+export function isProcessoFinalizadoOuCancelado(status: string | null | undefined): boolean {
   if (!status) return false
 
-  const normalizado = status
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+  const normalizado = status.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
   return (
     normalizado.includes('importacao concluida') ||
@@ -212,9 +123,7 @@ export function isProcessoFinalizadoOuCancelado(
   )
 }
 
-export function formatarDataExibicao(
-  valor: string | null | undefined,
-): string {
+export function formatarDataExibicao(valor: string | null | undefined): string {
   if (!valor || !valor.trim()) return '-'
 
   const data = converterData(valor)
@@ -223,10 +132,8 @@ export function formatarDataExibicao(
   const dia = format(data, 'dd')
   const mes = format(data, 'MM')
   const ano = format(data, 'yyyy')
-  const hora = data.getHours()
-  const minuto = data.getMinutes()
 
-  if (hora === 0 && minuto === 0) {
+  if (data.getHours() === 0 && data.getMinutes() === 0) {
     return `${dia}/${mes}/${ano}`
   }
 
@@ -239,50 +146,30 @@ export function calcularProcessosHistorico(
   dataFim: keyof ProcessoImportacao,
   slaPorModal: ConfiguracaoSla,
   calendario: CalendarioOperacional | Record<Modal, CalendarioOperacional> = calendarioPadrao,
+  excluirQuando?: (processo: ProcessoImportacao) => boolean,
 ): ProcessoComPrazo[] {
   return dados
-    .filter((processo) => {
+    .filter(processo => {
       const inicio = processo[dataInicio] as string | null
       const fim = processo[dataFim] as string | null
 
-      return Boolean(inicio?.trim()) && Boolean(fim?.trim())
+      return Boolean(inicio?.trim()) && Boolean(fim?.trim()) && !excluirQuando?.(processo)
     })
-    .map((processo) => {
+    .map(processo => {
       const inicio = processo[dataInicio] as string | null
       const fim = processo[dataFim] as string | null
-
       const modal = identificarModal(processo.modal)
-
-      const calendarioSelecionado =
-        'diasConsiderados' in calendario
-          ? calendario
-          : modal
-            ? calendario[modal]
-            : calendarioPadrao
-
-      const horas = calcularHorasUteis(
-        inicio,
-        fim,
-        calendarioSelecionado,
-      )
-
+      const calendarioSelecionado = selecionarCalendario(calendario, modal)
+      const horas = calcularHorasUteis(inicio, fim, calendarioSelecionado)
       const dias = Number((horas / 24).toFixed(2))
 
       let farol: StatusPrazo = 'Pendente'
 
       if (inicio && modal) {
-        farol = classificarPrazoPorHoras(
-          horas,
-          slaPorModal[modal],
-        )
+        farol = classificarPrazoPorHoras(horas, slaPorModal[modal])
       }
 
-      return {
-        ...processo,
-        horas,
-        dias,
-        farol,
-      }
+      return { ...processo, horas, dias, farol }
     })
 }
 
@@ -292,54 +179,33 @@ export function calcularProcessos(
   dataFim: keyof ProcessoImportacao,
   slaPorModal: ConfiguracaoSla,
   calendario: CalendarioOperacional | Record<Modal, CalendarioOperacional> = calendarioPadrao,
+  excluirQuando?: (processo: ProcessoImportacao) => boolean,
 ): ProcessoComPrazo[] {
   return dados
-    .filter((processo) => {
-      if (isProcessoFinalizadoOuCancelado(processo.status)) {
-        return false
-      }
+    .filter(processo => {
+      if (isProcessoFinalizadoOuCancelado(processo.status)) return false
+      if (excluirQuando?.(processo)) return false
 
       const inicio = processo[dataInicio] as string | null
       const fim = processo[dataFim] as string | null
 
       return Boolean(inicio?.trim()) && !fim?.trim()
     })
-    .map((processo) => {
+    .map(processo => {
       const inicio = processo[dataInicio] as string | null
       const fim = processo[dataFim] as string | null
-
       const modal = identificarModal(processo.modal)
-
-      const calendarioSelecionado =
-        'diasConsiderados' in calendario
-          ? calendario
-          : modal
-            ? calendario[modal]
-            : calendarioPadrao
-
-      const horas = calcularHorasUteis(
-        inicio,
-        fim,
-        calendarioSelecionado,
-      )
-
+      const calendarioSelecionado = selecionarCalendario(calendario, modal)
+      const horas = calcularHorasUteis(inicio, fim, calendarioSelecionado)
       const dias = Number((horas / 24).toFixed(2))
 
       let farol: StatusPrazo = 'Pendente'
 
       if (inicio && modal) {
-        farol = classificarPrazoPorHoras(
-          horas,
-          slaPorModal[modal],
-        )
+        farol = classificarPrazoPorHoras(horas, slaPorModal[modal])
       }
 
-      return {
-        ...processo,
-        horas,
-        dias,
-        farol,
-      }
+      return { ...processo, horas, dias, farol }
     })
 }
 
@@ -350,22 +216,13 @@ export function calcularVencimentoArmazenagem(
   const hoje = startOfDay(new Date())
 
   return dados
-    .filter((processo) => {
-      if (isProcessoFinalizadoOuCancelado(processo.status)) {
-        return false
-      }
-
-      if (processo.data_saida_recinto?.trim()) {
-        return false
-      }
-
+    .filter(processo => {
+      if (isProcessoFinalizadoOuCancelado(processo.status)) return false
+      if (processo.data_saida_recinto?.trim()) return false
       return Boolean(processo.data_vencimento_armazenagem?.trim())
     })
-    .map((processo) => {
-      const vencimento = converterData(
-        processo.data_vencimento_armazenagem ?? null,
-      )
-
+    .map(processo => {
+      const vencimento = converterData(processo.data_vencimento_armazenagem ?? null)
       const modal = identificarModal(processo.modal)
 
       let horas = 0
@@ -374,39 +231,20 @@ export function calcularVencimentoArmazenagem(
 
       if (vencimento && modal) {
         const dataVencimento = startOfDay(vencimento)
+        const diferencaMs = differenceInMilliseconds(dataVencimento, hoje)
 
-        const diferencaMs = differenceInMilliseconds(
-          dataVencimento,
-          hoje,
-        )
-
-        dias = Number(
-          (diferencaMs / (1000 * 60 * 60 * 24)).toFixed(2),
-        )
-
+        dias = Number((diferencaMs / (1000 * 60 * 60 * 24)).toFixed(2))
         horas = Number((dias * 24).toFixed(2))
 
-        const faixas = slaPorModal[modal]
-        const { verdeAteHoras, atencaoAteHoras, alertaAteHoras } = faixas
+        const { verdeAteHoras, atencaoAteHoras, alertaAteHoras } = slaPorModal[modal]
 
-        if (dias < 0) {
-          farol = 'Atraso'
-        } else if (horas <= verdeAteHoras) {
-          farol = 'Alerta'
-        } else if (horas <= atencaoAteHoras) {
-          farol = 'Atenção'
-        } else if (horas <= alertaAteHoras) {
-          farol = 'Alerta'
-        } else {
-          farol = 'Dentro do Prazo'
-        }
+        if (dias < 0) farol = 'Atraso'
+        else if (horas <= verdeAteHoras) farol = 'Alerta'
+        else if (horas <= atencaoAteHoras) farol = 'Atenção'
+        else if (horas <= alertaAteHoras) farol = 'Alerta'
+        else farol = 'Dentro do Prazo'
       }
 
-      return {
-        ...processo,
-        horas,
-        dias,
-        farol,
-      }
+      return { ...processo, horas, dias, farol }
     })
 }

@@ -65,6 +65,7 @@ export const FASES_PIPEFY: DefinicaoFasePipefy[] = [
       ...mockMetricas.filter((m) => m.id === 11),
       ...mockMetricas.filter((m) => m.id === 12),
       ...mockMetricas.filter((m) => m.id === 9),
+      ...mockLogisticaMetricas.filter((m) => [7, 8].includes(m.id)),
     ],
     filtrarProcessos: (processos, metrica) =>
       metrica.id === 11
@@ -152,9 +153,13 @@ export function calcularPaineisFase(
   processos: ProcessoImportacao[],
 ): PainelFaseCalculado[] {
   return fase.metricas.map((metrica) => {
-    const base = fase.filtrarProcessos
+    const processosFiltrados = fase.filtrarProcessos
       ? fase.filtrarProcessos(processos, metrica)
       : processos
+
+    const base = metrica.excluirQuando
+      ? processosFiltrados.filter((p) => !metrica.excluirQuando!(p))
+      : processosFiltrados
 
     const isArmazenagem = metrica.titulo === 'VENCIMENTO DE ARMAZENAGEM'
 
