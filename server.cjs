@@ -239,8 +239,8 @@ app.get('/api/processos', async (req, res) => {
         COALESCE(MODAL, 'Não informado') AS modal,
 
         CAST(NULL AS BOOL) AS possui_li,
-       FORMAT_TIMESTAMP( '%Y-%m-%dT%H:%M:%S', COALESCE(DATA_SOLICITACAO, cards_agg.data_da_solicita_o) ) AS data_recebimento_pedido,
-        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', cards_agg.previs_o_de_disponibilidade_da_carga) AS data_previsao_disponibilidade,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(DATA_SOLICITACAO, cards_agg.data_da_solicita_o)) AS data_recebimento_pedido,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', PREVISAO_DISPONIBILIDADE_CARGA) AS data_previsao_disponibilidade,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', RECEBIMENTO_PROFORMA) AS data_recebimento_proforma,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', CONFERENCIA_PROFORMA) AS data_conferencia_proforma,
         COALESCE( NULLIF(TRIM(ANALISE_PROFORMA), ''), cards_agg.an_lise_de_proforma, '') AS analise_proforma,
@@ -337,7 +337,7 @@ app.get('/api/processos', async (req, res) => {
 
       CAST(NULL AS BOOL) AS possui_li,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.data_da_solicita_o) AS data_recebimento_pedido,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.previs_o_de_disponibilidade_da_carga) AS data_previsao_disponibilidade,
+      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', PREVISAO_DISPONIBILIDADE_CARGA) AS data_previsao_disponibilidade,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.recebimento_de_proforma) AS data_recebimento_proforma,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.conferencia_de_proforma) AS data_conferencia_proforma,
       COALESCE(c.an_lise_de_proforma, '') AS analise_proforma,
