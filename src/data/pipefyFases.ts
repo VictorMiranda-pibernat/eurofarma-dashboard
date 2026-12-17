@@ -67,10 +67,10 @@ export const FASES_PIPEFY: DefinicaoFasePipefy[] = [
       ...mockMetricas.filter((m) => m.id === 9),
     ],
     filtrarProcessos: (processos, metrica) =>
-      metrica.id === 11 
+      metrica.id === 11
         ? processos.filter(
-            (p) => !(p.analise_proforma || '').toLowerCase().includes('fornecedor recusou'),
-          )
+          (p) => !(p.analise_proforma || '').toLowerCase().includes('fornecedor recusou'),
+        )
         : processos,
   },
   {
@@ -161,12 +161,12 @@ export function calcularPaineisFase(
     const abertos = isArmazenagem
       ? calcularVencimentoArmazenagem(base, metrica.slaPorModal)
       : calcularProcessos(
-          base,
-          metrica.dataInicio,
-          metrica.dataFim,
-          metrica.slaPorModal,
-          metrica.calendarioPorModal,
-        )
+        base,
+        metrica.dataInicio,
+        metrica.dataFim,
+        metrica.slaPorModal,
+        metrica.calendarioPorModal,
+      )
 
     const concluidos = calcularProcessosHistorico(
       base,
@@ -178,11 +178,11 @@ export function calcularPaineisFase(
 
     const tipoPrazo =
       metrica.unidadePrazoPorModal.Marítimo === 'dias corridos' &&
-      metrica.unidadePrazoPorModal.Aéreo === 'dias úteis'
+        metrica.unidadePrazoPorModal.Aéreo === 'dias úteis'
         ? 'Aéreo/Rod: Dias úteis • Marítimo: Dias corridos'
         : metrica.unidadePrazoPorModal.Aéreo === 'dias corridos'
-        ? 'Dias corridos'
-        : 'Dias úteis (seg-sex)'
+          ? 'Dias corridos'
+          : 'Dias úteis (seg-sex)'
 
     return {
       id: `${fase.nome}-${metrica.id}-${metrica.titulo}`,
