@@ -247,6 +247,7 @@ const queryProcessos = `
       COALESCE(NULLIF(TRIM(ANALISE_PROFORMA), ''), cards_agg.an_lise_de_proforma, '') AS analise_proforma,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.PREVISAO_DISPONIBILIDADE_CARGA) AS data_previsao_disponibilidade,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.CARGA_DISPONIVEL) AS data_disponibilidade,
+      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.DATA_CONFIRMACAO_BOOKING) AS data_confirmacao_booking,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', cards_agg.data_confirmacao_booking) AS data_confirmacao_booking,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(DOCUMENTOS_RECEBIDOS, cards_agg.data_recebimento_documentos_cards)) AS data_recebimento_documentos,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(APROVACAO_COPIA_DOCUMENTOS, cards_agg.data_aprovacao_documentos_cards)) AS data_aprovacao_documentos,
