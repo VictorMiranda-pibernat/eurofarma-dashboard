@@ -189,7 +189,8 @@ app.get('/api/processos', async (req, res) => {
   }
 
   // 1. Query principal (EUROFARMA_PROCESSOS enriquecida com EUROFARMA_CARDS + cards iniciais de Prontidão)
-  const queryProcessos = `
+  
+const queryProcessos = `
     WITH cards_agg AS (
       SELECT
         TRIM(refer_ncia_cliente) AS ref_cliente,
@@ -243,7 +244,7 @@ app.get('/api/processos', async (req, res) => {
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', PREVISAO_DISPONIBILIDADE_CARGA) AS data_previsao_disponibilidade,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', RECEBIMENTO_PROFORMA) AS data_recebimento_proforma,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', CONFERENCIA_PROFORMA) AS data_conferencia_proforma,
-        COALESCE( NULLIF(TRIM(ANALISE_PROFORMA), ''), cards_agg.an_lise_de_proforma, '') AS analise_proforma,
+        COALESCE(NULLIF(TRIM(ANALISE_PROFORMA), ''), cards_agg.an_lise_de_proforma, '') AS analise_proforma,
 
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(CARGA_DISPONIVEL, cards_agg.carga_dispon_vel_na_origem_1)) AS data_disponibilidade,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', cards_agg.data_confirmacao_booking) AS data_confirmacao_booking,
@@ -252,7 +253,7 @@ app.get('/api/processos', async (req, res) => {
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.DATA_EFETIVA_COLETA) AS data_efetiva_coleta,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.RECEBIMENTO_DRAFT_BL) AS data_recebimento_draft_conhecimento,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', APROVACAO_DRAFT_BL) AS data_aprovacao_draft_conhecimento,
-        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', cards_agg.data_etd) AS data_etd,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.DATA_ESTIMADA_EMBARQUE) AS data_etd,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', CONHECIMENTO_EMBARQUE) AS data_recebimento_conhecimento_original,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.DATA_EFETIVA_EMBARQUE) AS data_atd,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.ENVIO_INSTRUCAO_DESEMBARACO) AS data_envio_id,
@@ -337,7 +338,7 @@ app.get('/api/processos', async (req, res) => {
 
       CAST(NULL AS BOOL) AS possui_li,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.data_da_solicita_o) AS data_recebimento_pedido,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', PREVISAO_DISPONIBILIDADE_CARGA) AS data_previsao_disponibilidade,
+      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.previs_o_de_disponibilidade_da_carga) AS data_previsao_disponibilidade,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.recebimento_de_proforma) AS data_recebimento_proforma,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.conferencia_de_proforma) AS data_conferencia_proforma,
       COALESCE(c.an_lise_de_proforma, '') AS analise_proforma,
@@ -349,12 +350,12 @@ app.get('/api/processos', async (req, res) => {
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.aprova_o_de_c_pia_de_documentos_1) AS data_aprovacao_documentos,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.recebimento_draft_bl_1) AS data_recebimento_draft_conhecimento,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.aprova_o_draft_bl_1) AS data_aprovacao_draft_conhecimento,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.DATA_ESTIMADA_EMBARQUE) AS data_etd,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.DATA_EFETIVA_EMBARQUE) AS data_atd,
+      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.data_estimada_de_embarque_1) AS data_etd,
       CAST(NULL AS STRING) AS data_recebimento_conhecimento_original,
+      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.data_efetiva_de_embarque_1) AS data_atd,
+      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.data_de_envio_instru_o_de_embarque_1) AS data_envio_id,
 
       CAST(NULL AS STRING) AS data_protocolo_li,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.data_de_envio_instru_o_de_embarque_1) AS data_envio_id,
       CAST(NULL AS STRING) AS data_emissao_li,
       CAST(NULL AS STRING) AS data_pagamento_gru,
       CAST(NULL AS STRING) AS data_deferimento_li,
@@ -407,6 +408,7 @@ app.get('/api/processos', async (req, res) => {
       ORDER BY TO_JSON_STRING(c)
     ) = 1
   `;
+
 
   try {
     const [rows] = await bigquery.query({
