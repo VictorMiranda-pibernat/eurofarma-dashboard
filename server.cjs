@@ -349,8 +349,8 @@ app.get('/api/processos', async (req, res) => {
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.aprova_o_de_c_pia_de_documentos_1) AS data_aprovacao_documentos,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.recebimento_draft_bl_1) AS data_recebimento_draft_conhecimento,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.aprova_o_draft_bl_1) AS data_aprovacao_draft_conhecimento,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.data_estimada_de_embarque_1) AS data_etd,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.data_efetiva_de_embarque_1) AS data_atd,
+      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.DATA_ESTIMADA_EMBARQUE) AS data_etd,
+      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.DATA_EFETIVA_EMBARQUE) AS data_atd,
       CAST(NULL AS STRING) AS data_recebimento_conhecimento_original,
 
       CAST(NULL AS STRING) AS data_protocolo_li,
