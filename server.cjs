@@ -249,7 +249,7 @@ const queryProcessos = `
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.CARGA_DISPONIVEL) AS data_disponibilidade,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.DATA_CONFIRMACAO_BOOKING) AS data_confirmacao_booking,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', cards_agg.data_confirmacao_booking) AS data_confirmacao_booking,
-      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(DOCUMENTOS_RECEBIDOS, cards_agg.data_recebimento_documentos_cards)) AS data_recebimento_documentos,
+      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.RECEBIMENTO_COPIA_DOCUMENTOS) AS data_recebimento_documentos,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(APROVACAO_COPIA_DOCUMENTOS, cards_agg.data_aprovacao_documentos_cards)) AS data_aprovacao_documentos,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.DATA_EFETIVA_COLETA) AS data_efetiva_coleta,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.RECEBIMENTO_DRAFT_BL) AS data_recebimento_draft_conhecimento,
