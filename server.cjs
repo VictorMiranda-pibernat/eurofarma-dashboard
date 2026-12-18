@@ -1,4 +1,3 @@
-
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
@@ -16,12 +15,8 @@ const bigqueryDatasetTable = process.env.BIGQUERY_TABLE || 'warehouse-pibernat.S
 
 const bigquery = new BigQuery({ projectId: bigqueryProjectId });
 
-// Cache em memória para não sobrecarregar o BigQuery a cada requisição
-let memoryCache = {
-  data: null,
-  timestamp: 0,
-};
-const CACHE_TTL_MS = 3 * 60 * 1000; // 3 minutos
+let memoryCache = { data: null, timestamp: 0 };
+const CACHE_TTL_MS = 3 * 60 * 1000;
 
 app.get('/api/health', (req, res) => {
   res.json({
@@ -33,7 +28,6 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Endpoint de auditoria detalhada
 app.get('/api/audit', async (req, res) => {
   const relatorio = {
     horario: new Date().toISOString(),
@@ -52,35 +46,33 @@ app.get('/api/audit', async (req, res) => {
     colunasEurofarmaProcessos: null,
   };
 
-  // 0. Lista todas as colunas reais de EUROFARMA_PROCESSOS
   try {
-    const [sampleRows] = await bigquery.query({
+    const [rows] = await bigquery.query({
       query: `SELECT TO_JSON_STRING(t) AS row_json FROM \`${bigqueryDatasetTable}\` AS t LIMIT 3`,
       location: bigqueryLocation,
     });
 
-    if (sampleRows.length > 0) {
-      const parsed = sampleRows.map((r) => JSON.parse(r.row_json));
+    if (rows.length) {
+      const parsed = rows.map(r => JSON.parse(r.row_json));
       const cols = Object.keys(parsed[0]);
-      const nonNullCounts = {};
+      const exemplo = {};
 
-      for (const c of cols) {
-        nonNullCounts[c] = parsed.find((p) => p[c] !== null && p[c] !== '')?.[c] ?? null;
+      for (const col of cols) {
+        exemplo[col] = parsed.find(p => p[col] !== null && p[col] !== '')?.[col] ?? null;
       }
 
       relatorio.colunasEurofarmaProcessos = {
         totalColunas: cols.length,
         colunas: cols,
-        exemplo: nonNullCounts,
+        exemplo,
       };
     }
   } catch (err) {
     relatorio.colunasEurofarmaProcessos = { erro: err.message };
   }
 
-  // 1. Lista tabelas existentes em warehouse-pibernat.SPA
   try {
-    const [rowsTables] = await bigquery.query({
+    const [rows] = await bigquery.query({
       query: `
         SELECT table_name, table_type
         FROM \`warehouse-pibernat.SPA.INFORMATION_SCHEMA.TABLES\`
@@ -88,15 +80,13 @@ app.get('/api/audit', async (req, res) => {
       `,
       location: bigqueryLocation,
     });
-
-    relatorio.tabelasEurofarmaExistentes = rowsTables;
+    relatorio.tabelasEurofarmaExistentes = rows;
   } catch (err) {
     relatorio.tabelasEurofarmaExistentes = { erro: err.message };
   }
 
-  // 2. Lista views existentes em warehouse-pibernat.SPA
   try {
-    const [rowsViews] = await bigquery.query({
+    const [rows] = await bigquery.query({
       query: `
         SELECT table_name, view_definition
         FROM \`warehouse-pibernat.SPA.INFORMATION_SCHEMA.VIEWS\`
@@ -104,19 +94,16 @@ app.get('/api/audit', async (req, res) => {
       `,
       location: bigqueryLocation,
     });
-
-    relatorio.viewsEurofarmaExistentes = rowsViews;
+    relatorio.viewsEurofarmaExistentes = rows;
   } catch (err) {
     relatorio.viewsEurofarmaExistentes = { erro: err.message };
   }
 
-  // 3. Testa EUROFARMA_PROCESSOS com job em qualidade-poc
   try {
     const [rows] = await bigquery.query({
       query: `SELECT COUNT(*) AS total FROM \`${bigqueryDatasetTable}\``,
       location: bigqueryLocation,
     });
-
     relatorio.tentativaProcessosQualidadePoc = {
       status: 'sucesso',
       total: rows[0].total,
@@ -128,15 +115,12 @@ app.get('/api/audit', async (req, res) => {
     };
   }
 
-  // 4. Testa EUROFARMA_PROCESSOS com job em warehouse-pibernat
   try {
     const bqWarehouse = new BigQuery({ projectId: 'warehouse-pibernat' });
-
     const [rows] = await bqWarehouse.query({
       query: `SELECT COUNT(*) AS total FROM \`${bigqueryDatasetTable}\``,
       location: bigqueryLocation,
     });
-
     relatorio.tentativaProcessosWarehousePibernat = {
       status: 'sucesso',
       total: rows[0].total,
@@ -148,13 +132,11 @@ app.get('/api/audit', async (req, res) => {
     };
   }
 
-  // 5. Testa EUROFARMA_CARDS sem deduplicação
   try {
     const [rows] = await bigquery.query({
       query: `SELECT COUNT(*) AS total FROM \`warehouse-pibernat.SPA.EUROFARMA_CARDS\``,
       location: bigqueryLocation,
     });
-
     relatorio.tentativaCardsSemDeduplicacao = {
       status: 'sucesso',
       total: rows[0].total,
@@ -166,14 +148,10 @@ app.get('/api/audit', async (req, res) => {
     };
   }
 
-  // 6. Testa EUROFARMA_CARDS com deduplicação
   try {
     const [rows] = await bigquery.query({
       query: `
-        SELECT
-          refer_ncia_cliente,
-          refer_ncia_card,
-          COUNT(*) AS qtd
+        SELECT refer_ncia_cliente, refer_ncia_card, COUNT(*) AS qtd
         FROM \`warehouse-pibernat.SPA.EUROFARMA_CARDS\`
         GROUP BY refer_ncia_cliente, refer_ncia_card
         HAVING COUNT(*) > 1
@@ -184,7 +162,7 @@ app.get('/api/audit', async (req, res) => {
 
     relatorio.duplicatasEncontradasEmCards = rows;
 
-    const [rowsDedup] = await bigquery.query({
+    const [dedup] = await bigquery.query({
       query: `
         SELECT COUNT(*) AS total
         FROM (
@@ -193,9 +171,7 @@ app.get('/api/audit', async (req, res) => {
           QUALIFY
             NULLIF(TRIM(refer_ncia_card), '') IS NULL
             OR ROW_NUMBER() OVER (
-              PARTITION BY
-                TRIM(refer_ncia_cliente),
-                TRIM(refer_ncia_card)
+              PARTITION BY TRIM(refer_ncia_cliente), TRIM(refer_ncia_card)
               ORDER BY TO_JSON_STRING(t)
             ) = 1
         )
@@ -205,7 +181,7 @@ app.get('/api/audit', async (req, res) => {
 
     relatorio.tentativaCardsComDeduplicacao = {
       status: 'sucesso',
-      total: rowsDedup[0].total,
+      total: dedup[0].total,
     };
   } catch (err) {
     relatorio.tentativaCardsComDeduplicacao = {
@@ -217,7 +193,6 @@ app.get('/api/audit', async (req, res) => {
   res.json(relatorio);
 });
 
-// Endpoint principal de processos
 app.get('/api/processos', async (req, res) => {
   const forceRefresh = req.query.refresh === 'true';
   const now = Date.now();
@@ -235,6 +210,7 @@ app.get('/api/processos', async (req, res) => {
     WITH cards_agg AS (
       SELECT
         TRIM(refer_ncia_cliente) AS ref_cliente,
+        NULLIF(TRIM(refer_ncia_pibernat_1), '') AS ref_pibernat,
         LOGICAL_OR(UPPER(TRIM(COALESCE(processo_com_dta, ''))) IN ('SIM', 'S', 'TRUE', 'YES')) AS processo_com_dta,
         MAX(registro_da_dta) AS registro_da_dta,
         MAX(chegada_da_carga_no_eadi) AS chegada_da_carga_no_eadi,
@@ -258,28 +234,20 @@ app.get('/api/processos', async (req, res) => {
         MAX(data_de_chegada_da_carga) AS data_chegada_ata_cards
       FROM \`warehouse-pibernat.SPA.EUROFARMA_CARDS\`
       WHERE NULLIF(TRIM(refer_ncia_cliente), '') IS NOT NULL
-      GROUP BY TRIM(refer_ncia_cliente)
+        AND NULLIF(TRIM(refer_ncia_pibernat_1), '') IS NOT NULL
+      GROUP BY TRIM(refer_ncia_cliente), NULLIF(TRIM(refer_ncia_pibernat_1), '')
     ),
 
     processos_base AS (
       SELECT
         COALESCE(t.STATUS_PROCESSO, 'Pendente') AS status,
         COALESCE(t.REFERENCIA_CLIENTE, '') AS referencia_cliente,
-        COALESCE(
-          NULLIF(t.REFERENCIA_PIBERNAT, ''),
-          NULLIF(t.REFERENCIA_CLIENTE, ''),
-          'S/N'
-        ) AS numero_processo,
+        COALESCE(NULLIF(TRIM(t.REFERENCIA_PIBERNAT), ''), NULLIF(TRIM(t.REFERENCIA_CLIENTE), ''), 'S/N') AS numero_processo,
         COALESCE(t.RESPONSAVEL, 'Não informado') AS responsavel,
         COALESCE(t.PLANTA_IMPORTADOR, 'Não informada') AS planta,
         COALESCE(t.CATEGORIA, 'Geral') AS categoria,
-        COALESCE(
-          NULLIF(t.EXPORTADOR, ''),
-          NULLIF(t.NOME_EXPORTADOR, ''),
-          'Não informado'
-        ) AS exportador,
+        COALESCE(NULLIF(t.EXPORTADOR, ''), NULLIF(t.NOME_EXPORTADOR, ''), 'Não informado') AS exportador,
         COALESCE(t.MODAL, 'Não informado') AS modal,
-
         CAST(NULL AS BOOL) AS possui_li,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(t.DATA_SOLICITACAO, cards_agg.data_da_solicita_o)) AS data_recebimento_pedido,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.RECEBIMENTO_PROFORMA) AS data_recebimento_proforma,
@@ -298,12 +266,10 @@ app.get('/api/processos', async (req, res) => {
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.CONHECIMENTO_EMBARQUE) AS data_recebimento_conhecimento_original,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.DATA_EFETIVA_EMBARQUE) AS data_atd,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.ENVIO_INSTRUCAO_DESEMBARACO) AS data_envio_id,
-
         CAST(NULL AS STRING) AS data_protocolo_li,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.DATA_REALIZADA_IM0068_DATA_EMISSAO_LI) AS data_emissao_li,
         CAST(t.PAGAMENTO_GRU AS STRING) AS data_pagamento_gru,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.DATA_REALIZADA_IM0079_DEFERIMENTO_LI) AS data_deferimento_li,
-
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', cards_agg.data_eta) AS data_eta,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(t.DATA_DE_CHEGADA_CARGA, cards_agg.data_chegada_ata_cards)) AS data_chegada_ata,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.PRESENCA_CARGA) AS data_presenca,
@@ -311,21 +277,13 @@ app.get('/api/processos', async (req, res) => {
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', cards_agg.registro_da_dta) AS data_registro_dta,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', cards_agg.chegada_da_carga_no_eadi) AS data_chegada_eadi,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', cards_agg.presen_a_da_carga_no_eadi) AS data_presenca_eadi,
-        FORMAT_TIMESTAMP(
-          '%Y-%m-%dT%H:%M:%S',
-          IF(
-            COALESCE(cards_agg.processo_com_dta, FALSE),
-            cards_agg.presen_a_da_carga_no_eadi,
-            t.PRESENCA_CARGA
-          )
-        ) AS data_presenca_registro,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', IF(COALESCE(cards_agg.processo_com_dta, FALSE), cards_agg.presen_a_da_carga_no_eadi, t.PRESENCA_CARGA)) AS data_presenca_registro,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.DATA_REGISTRO_DI) AS data_registro_di,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.DATA_DESEMBARACO) AS data_desembaraco,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.DATA_SOLICITACAO_DANFE) AS data_solicitacao_danfe,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.DATA_EMISSAO_DANFE) AS data_emissao_danfe,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.DATA_RECEBIMENTO_DANFE) AS data_recebimento_danfe,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.LIBERACAO_CARGA) AS data_liberacao_transporte,
-
         COALESCE(t.STATUS_LIBERACAO_CARGA, '') AS status_liberacao_carga,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.SAIDA_RECINTO) AS data_saida_recinto,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.CHEGADA_DESTINO) AS data_chegada_destino,
@@ -333,7 +291,6 @@ app.get('/api/processos', async (req, res) => {
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.DATA_EMISSAO_NFSE) AS data_emissao_nf,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.DEVOLUCAO_EQUIPAMENTO) AS data_devolucao_container,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.VENCIMENTO_ARMAZENAGEM) AS data_vencimento_armazenagem,
-
         t.FREE_TIME_DEMURRAGE AS free_time_demurrage,
         t.REFERENCIA_PIBERNAT AS referencia_pibernat,
         t.RESPONSAVEL_ABERTURA AS responsavel_abertura,
@@ -342,7 +299,6 @@ app.get('/api/processos', async (req, res) => {
         t.IMPORTADOR AS importador,
         t.RECINTO_ALFANDEGADO AS recinto_alfandegado,
         t.PARAMETRIZACAO AS parametrizacao,
-
         CAST(NULL AS STRING) AS data_faturado,
         CAST(NULL AS STRING) AS data_inicio_demurrage,
         CAST(NULL AS FLOAT64) AS valor_demurrage_usd,
@@ -350,14 +306,11 @@ app.get('/api/processos', async (req, res) => {
       FROM \`${bigqueryDatasetTable}\` AS t
       LEFT JOIN cards_agg
         ON TRIM(t.REFERENCIA_CLIENTE) = cards_agg.ref_cliente
-      QUALIFY
-        NULLIF(TRIM(t.REFERENCIA_PIBERNAT), '') IS NULL
-        OR ROW_NUMBER() OVER (
-          PARTITION BY
-            TRIM(t.REFERENCIA_CLIENTE),
-            TRIM(t.REFERENCIA_PIBERNAT)
-          ORDER BY TO_JSON_STRING(t)
-        ) = 1
+        AND NULLIF(TRIM(t.REFERENCIA_PIBERNAT), '') = cards_agg.ref_pibernat
+      QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY TRIM(t.REFERENCIA_CLIENTE), COALESCE(NULLIF(TRIM(t.REFERENCIA_PIBERNAT), ''), '')
+        ORDER BY TO_JSON_STRING(t)
+      ) = 1
     )
 
     SELECT * FROM processos_base
@@ -367,22 +320,12 @@ app.get('/api/processos', async (req, res) => {
     SELECT
       COALESCE(c.current_phase, 'Pendente') AS status,
       COALESCE(c.refer_ncia_cliente, '') AS referencia_cliente,
-      COALESCE(
-        NULLIF(TRIM(c.refer_ncia_pibernat_1), ''),
-        NULLIF(TRIM(c.refer_ncia_card), ''),
-        NULLIF(TRIM(c.refer_ncia_cliente), ''),
-        'S/N'
-      ) AS numero_processo,
+      COALESCE(NULLIF(TRIM(c.refer_ncia_pibernat_1), ''), NULLIF(TRIM(c.refer_ncia_card), ''), NULLIF(TRIM(c.refer_ncia_cliente), ''), 'S/N') AS numero_processo,
       COALESCE(c.respons_vel, 'Não informado') AS responsavel,
       COALESCE(c.planta_do_importador, 'Não informada') AS planta,
       COALESCE(c.categoria, 'Geral') AS categoria,
-      COALESCE(
-        NULLIF(c.exportador, ''),
-        NULLIF(c.nome_do_exportador, ''),
-        'Não informado'
-      ) AS exportador,
+      COALESCE(NULLIF(c.exportador, ''), NULLIF(c.nome_do_exportador, ''), 'Não informado') AS exportador,
       COALESCE(c.modal, 'Não informado') AS modal,
-
       CAST(NULL AS BOOL) AS possui_li,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.data_da_solicita_o) AS data_recebimento_pedido,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.recebimento_de_proforma) AS data_recebimento_proforma,
@@ -401,12 +344,10 @@ app.get('/api/processos', async (req, res) => {
       CAST(NULL AS STRING) AS data_recebimento_conhecimento_original,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.data_efetiva_de_embarque_1) AS data_atd,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.data_de_envio_instru_o_de_embarque_1) AS data_envio_id,
-
       CAST(NULL AS STRING) AS data_protocolo_li,
       CAST(NULL AS STRING) AS data_emissao_li,
       CAST(NULL AS STRING) AS data_pagamento_gru,
       CAST(NULL AS STRING) AS data_deferimento_li,
-
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(c.data_estimada_de_chegada_1, c.data_estimada_de_chegada)) AS data_eta,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.data_de_chegada_da_carga) AS data_chegada_ata,
       CAST(NULL AS STRING) AS data_presenca,
@@ -421,7 +362,6 @@ app.get('/api/processos', async (req, res) => {
       CAST(NULL AS STRING) AS data_emissao_danfe,
       CAST(NULL AS STRING) AS data_recebimento_danfe,
       CAST(NULL AS STRING) AS data_liberacao_transporte,
-
       '' AS status_liberacao_carga,
       CAST(NULL AS STRING) AS data_saida_recinto,
       CAST(NULL AS STRING) AS data_chegada_destino,
@@ -429,7 +369,6 @@ app.get('/api/processos', async (req, res) => {
       CAST(NULL AS STRING) AS data_emissao_nf,
       CAST(NULL AS STRING) AS data_devolucao_container,
       CAST(NULL AS STRING) AS data_vencimento_armazenagem,
-
       CAST(NULL AS FLOAT64) AS free_time_demurrage,
       c.refer_ncia_pibernat_1 AS referencia_pibernat,
       CAST(NULL AS STRING) AS responsavel_abertura,
@@ -438,20 +377,38 @@ app.get('/api/processos', async (req, res) => {
       CAST(NULL AS STRING) AS importador,
       CAST(NULL AS STRING) AS recinto_alfandegado,
       CAST(NULL AS STRING) AS parametrizacao,
-
       CAST(NULL AS STRING) AS data_faturado,
       CAST(NULL AS STRING) AS data_inicio_demurrage,
       CAST(NULL AS FLOAT64) AS valor_demurrage_usd,
       CAST(NULL AS STRING) AS data_entrada_recinto
     FROM \`warehouse-pibernat.SPA.EUROFARMA_CARDS\` AS c
     WHERE NULLIF(TRIM(c.refer_ncia_cliente), '') IS NOT NULL
-      AND NOT EXISTS (
-        SELECT 1
-        FROM processos_base AS pb
-        WHERE TRIM(pb.referencia_cliente) = TRIM(c.refer_ncia_cliente)
+      AND (
+        (
+          NULLIF(TRIM(c.refer_ncia_pibernat_1), '') IS NOT NULL
+          AND NOT EXISTS (
+            SELECT 1
+            FROM processos_base AS pb
+            WHERE TRIM(pb.referencia_cliente) = TRIM(c.refer_ncia_cliente)
+              AND NULLIF(TRIM(pb.referencia_pibernat), '') = NULLIF(TRIM(c.refer_ncia_pibernat_1), '')
+          )
+        )
+        OR (
+          NULLIF(TRIM(c.refer_ncia_pibernat_1), '') IS NULL
+          AND (c.carga_dispon_vel_na_origem_1 IS NOT NULL OR c.data_efetiva_de_coleta_1 IS NOT NULL)
+          AND NOT EXISTS (
+            SELECT 1
+            FROM processos_base AS pb
+            WHERE TRIM(pb.referencia_cliente) = TRIM(c.refer_ncia_cliente)
+              AND NULLIF(TRIM(pb.referencia_pibernat), '') IS NULL
+              AND (pb.data_disponibilidade IS NOT NULL OR pb.data_efetiva_coleta IS NOT NULL)
+          )
+        )
       )
     QUALIFY ROW_NUMBER() OVER (
-      PARTITION BY TRIM(c.refer_ncia_cliente)
+      PARTITION BY
+        TRIM(c.refer_ncia_cliente),
+        COALESCE(NULLIF(TRIM(c.refer_ncia_pibernat_1), ''), NULLIF(TRIM(c.refer_ncia_card), ''), '')
       ORDER BY TO_JSON_STRING(c)
     ) = 1
   `;
@@ -462,10 +419,7 @@ app.get('/api/processos', async (req, res) => {
       location: bigqueryLocation,
     });
 
-    memoryCache = {
-      data: rows,
-      timestamp: Date.now(),
-    };
+    memoryCache = { data: rows, timestamp: Date.now() };
 
     res.json({
       origem: 'bigquery',
@@ -494,11 +448,9 @@ app.get('/api/processos', async (req, res) => {
   }
 });
 
-// Arquivos estáticos do frontend (após npm run build)
 const distPath = path.join(__dirname, 'dist');
 app.use(express.static(distPath));
 
-// Fallback SPA para todas as outras rotas (compatível com Express 5)
 app.use((req, res) => {
   res.sendFile(path.join(distPath, 'index.html'));
 });
