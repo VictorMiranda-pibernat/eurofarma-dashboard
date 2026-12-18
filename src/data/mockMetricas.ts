@@ -632,7 +632,7 @@ export const mockMetricas: ConfiguracaoMetrica[] = [
     titulo: 'CONTROLE DE RECEBIMENTO DE CÓPIA DE DOCUMENTOS',
 
     dataInicio: 'data_disponibilidade',
-    dataFim: 'data_recebimento_documentos',
+    dataFim: 'data_recebimento_copia_documentos',
 
     slaPorModal: criarSla(
       [19.2, 24],

@@ -38,6 +38,7 @@ export type ProcessoImportacao = {
 
   // Indicadores da página Indicadores
   data_recebimento_documentos?: string | null
+  data_recebimento_copia_documentos?: string | null
   data_aprovacao_documentos?: string | null
   data_recebimento_draft_conhecimento?: string | null
   data_aprovacao_draft_conhecimento?: string | null
