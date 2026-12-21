@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowUpDown, ChevronLeft, ChevronRight, Download } from 'lucide-react'
+import { ArrowUpDown, ChevronLeft, ChevronRight, Download, FileSpreadsheet } from 'lucide-react'
 import type {
   ProcessoComPrazo,
   ProcessoImportacao,
   ColunaTabela,
 } from '../../types/controle'
 import { formatarDataExibicao } from '../../utils/calcularStatus'
+
+import * as XLSX from 'xlsx'
 
 type TabelaProcessosProps = {
   dados: ProcessoComPrazo[]
@@ -194,6 +196,49 @@ export function TabelaProcessos({
     URL.revokeObjectURL(url)
   }
 
+
+  function exportarExcel() {
+    const dadosExcel = dadosOrdenados.map((processo) => {
+      const linha: Record<string, string | number> = {}
+
+      colunasVisiveis.forEach((coluna) => {
+        const valor = processo[coluna.chave]
+        const ehData = String(coluna.chave).startsWith('data_')
+
+        let texto: string | number = ''
+
+        if (coluna.chave === 'dias' && valor !== null && valor !== undefined) {
+          texto = Math.round(Number(valor))
+        } else if (ehData) {
+          texto = formatarDataExibicao(valor as string | null | undefined)
+        } else if (valor !== null && valor !== undefined) {
+          texto = String(valor)
+        }
+
+        linha[coluna.titulo] = texto
+      })
+
+      return linha
+    })
+
+    const planilha = XLSX.utils.json_to_sheet(dadosExcel)
+
+    planilha['!cols'] = colunasVisiveis.map((coluna) => ({
+      wch: Math.max(coluna.titulo.length + 4, 18),
+    }))
+
+    const workbook = XLSX.utils.book_new()
+
+    XLSX.utils.book_append_sheet(workbook, planilha, 'Processos')
+
+    const nomeArquivo = tituloExportacao
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+
+    XLSX.writeFile(workbook, `${nomeArquivo}.xlsx`)
+  }
+
+
   const colunasTruncadas = new Set<keyof ProcessoComPrazo>([
     'status',
     'responsavel',
@@ -242,14 +287,25 @@ export function TabelaProcessos({
           )}
 
           {dadosOrdenados.length > 0 && (
-            <button
-              type="button"
-              onClick={exportarCsv}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-[#07519A] dark:border-[#1E4A7D] dark:bg-[#091F3D] dark:text-blue-100 dark:hover:bg-[#14396B]"
-            >
-              <Download size={13} />
-              Exportar CSV
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={exportarCsv}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-[#07519A] dark:border-[#1E4A7D] dark:bg-[#091F3D] dark:text-blue-100 dark:hover:bg-[#14396B]"
+              >
+                <Download size={13} />
+                Exportar CSV
+              </button>
+
+              <button
+                type="button"
+                onClick={exportarExcel}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-[#07519A] dark:border-[#1E4A7D] dark:bg-[#091F3D] dark:text-blue-100 dark:hover:bg-[#14396B]"
+              >
+                <FileSpreadsheet size={13} />
+                Exportar Excel
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -280,9 +336,8 @@ export function TabelaProcessos({
               <tr
                 key={`${processo.numero_processo}-${processo.referencia_cliente}-${index}`}
                 onClick={() => onSelecionarProcesso?.(processo)}
-                className={`bg-white text-slate-700 transition hover:bg-blue-50/70 dark:bg-[#0E294D] dark:text-blue-50 dark:hover:bg-[#14396B] ${
-                  onSelecionarProcesso ? 'cursor-pointer' : ''
-                }`}
+                className={`bg-white text-slate-700 transition hover:bg-blue-50/70 dark:bg-[#0E294D] dark:text-blue-50 dark:hover:bg-[#14396B] ${onSelecionarProcesso ? 'cursor-pointer' : ''
+                  }`}
               >
                 {colunasVisiveis.map((coluna) => {
                   const valor = processo[coluna.chave]
@@ -315,20 +370,17 @@ export function TabelaProcessos({
                     <td
                       key={coluna.chave}
                       title={tituloCelula}
-                      className={`px-2.5 py-2 ${
-                        truncar ? 'max-w-[155px] truncate' : 'whitespace-nowrap'
-                      } ${
-                        coluna.chave === 'numero_processo'
+                      className={`px-2.5 py-2 ${truncar ? 'max-w-[155px] truncate' : 'whitespace-nowrap'
+                        } ${coluna.chave === 'numero_processo'
                           ? 'font-semibold text-[#07519A] dark:text-[#93C5FD]'
                           : ''
-                      }`}
+                        }`}
                     >
                       {ehStatus ? (
                         <span
-                          className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                            coresStatus[String(valor)] ??
+                          className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${coresStatus[String(valor)] ??
                             'bg-slate-500/15 text-slate-500'
-                          }`}
+                            }`}
                         >
                           {String(valor ?? '-')}
                         </span>
