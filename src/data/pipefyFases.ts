@@ -65,7 +65,6 @@ export const FASES_PIPEFY: DefinicaoFasePipefy[] = [
       ...mockMetricas.filter((m) => m.id === 11),
       ...mockMetricas.filter((m) => m.id === 12),
       ...mockMetricas.filter((m) => m.id === 9),
-      ...mockLogisticaMetricas.filter((m) => [7, 8].includes(m.id)),
     ],
     filtrarProcessos: (processos, metrica) =>
       metrica.id === 11

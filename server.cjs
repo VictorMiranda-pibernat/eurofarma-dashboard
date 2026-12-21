@@ -245,6 +245,12 @@ app.get('/api/processos', async (req, res) => {
       SELECT
         TRIM(refer_ncia_cliente) AS ref_cliente,
         ANY_VALUE(NULLIF(TRIM(current_phase), '')) AS current_phase,
+        MAX(data_da_solicita_o) AS data_da_solicita_o,
+        MAX(recebimento_de_proforma) AS recebimento_de_proforma,
+        MAX(conferencia_de_proforma) AS conferencia_de_proforma,
+        ANY_VALUE(NULLIF(TRIM(an_lise_de_proforma), '')) AS an_lise_de_proforma,
+        MAX(previs_o_de_disponibilidade_da_carga) AS previs_o_de_disponibilidade_da_carga,
+        MAX(carga_dispon_vel_na_origem_1) AS carga_dispon_vel_na_origem_1,
         MAX(data_do_recebimento_danfe) AS data_do_recebimento_danfe,
         MAX(faturado) AS faturado
       FROM \`warehouse-pibernat.SPA.EUROFARMA_CARDS\`
@@ -263,12 +269,12 @@ app.get('/api/processos', async (req, res) => {
         COALESCE(NULLIF(t.EXPORTADOR, ''), NULLIF(t.NOME_EXPORTADOR, ''), 'Não informado') AS exportador,
         COALESCE(t.MODAL, 'Não informado') AS modal,
         CAST(NULL AS BOOL) AS possui_li,
-        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(t.DATA_SOLICITACAO, cards_agg.data_da_solicita_o)) AS data_recebimento_pedido,
-        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.RECEBIMENTO_PROFORMA) AS data_recebimento_proforma,
-        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.CONFERENCIA_PROFORMA) AS data_conferencia_proforma,
-        COALESCE(NULLIF(TRIM(t.ANALISE_PROFORMA), ''), cards_agg.an_lise_de_proforma, '') AS analise_proforma,
-        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.PREVISAO_DISPONIBILIDADE_CARGA) AS data_previsao_disponibilidade,
-        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(cards_agg.carga_dispon_vel_na_origem_1, t.CARGA_DISPONIVEL)) AS data_disponibilidade,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(cards_agg.data_da_solicita_o, cards_cli.data_da_solicita_o, t.DATA_SOLICITACAO)) AS data_recebimento_pedido,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(cards_agg.recebimento_de_proforma, cards_cli.recebimento_de_proforma, t.RECEBIMENTO_PROFORMA)) AS data_recebimento_proforma,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(cards_agg.conferencia_de_proforma, cards_cli.conferencia_de_proforma, t.CONFERENCIA_PROFORMA)) AS data_conferencia_proforma,
+        COALESCE(cards_agg.an_lise_de_proforma, cards_cli.an_lise_de_proforma, NULLIF(TRIM(t.ANALISE_PROFORMA), ''), '') AS analise_proforma,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(cards_agg.previs_o_de_disponibilidade_da_carga, cards_cli.previs_o_de_disponibilidade_da_carga, t.PREVISAO_DISPONIBILIDADE_CARGA)) AS data_previsao_disponibilidade,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(cards_agg.carga_dispon_vel_na_origem_1, cards_cli.carga_dispon_vel_na_origem_1, t.CARGA_DISPONIVEL)) AS data_disponibilidade,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(t.DATA_CONFIRMACAO_BOOKING, cards_agg.data_confirmacao_booking)) AS data_confirmacao_booking,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(t.DOCUMENTOS_RECEBIDOS, cards_agg.data_recebimento_documentos_cards)) AS data_recebimento_documentos,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(t.RECEBIMENTO_COPIA_DOCUMENTOS, cards_agg.data_recebimento_documentos_cards)) AS data_recebimento_copia_documentos,
@@ -324,10 +330,12 @@ app.get('/api/processos', async (req, res) => {
         AND NULLIF(TRIM(t.REFERENCIA_PIBERNAT), '') = cards_agg.ref_pibernat
       LEFT JOIN cards_cli
         ON TRIM(t.REFERENCIA_CLIENTE) = cards_cli.ref_cliente
-      QUALIFY ROW_NUMBER() OVER (
-        PARTITION BY TRIM(t.REFERENCIA_CLIENTE), COALESCE(NULLIF(TRIM(t.REFERENCIA_PIBERNAT), ''), '')
-        ORDER BY TO_JSON_STRING(t)
-      ) = 1
+      QUALIFY
+        NULLIF(TRIM(t.REFERENCIA_PIBERNAT), '') IS NULL
+        OR ROW_NUMBER() OVER (
+          PARTITION BY TRIM(t.REFERENCIA_CLIENTE), TRIM(t.REFERENCIA_PIBERNAT)
+          ORDER BY TO_JSON_STRING(t)
+        ) = 1
     )
 
     SELECT * FROM processos_base
@@ -348,7 +356,7 @@ app.get('/api/processos', async (req, res) => {
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.recebimento_de_proforma) AS data_recebimento_proforma,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.conferencia_de_proforma) AS data_conferencia_proforma,
       COALESCE(c.an_lise_de_proforma, '') AS analise_proforma,
-      CAST(NULL AS STRING) AS data_previsao_disponibilidade,
+      FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.previs_o_de_disponibilidade_da_carga) AS data_previsao_disponibilidade,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.carga_dispon_vel_na_origem_1) AS data_disponibilidade,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.data_de_confirma_o_booking_1) AS data_confirmacao_booking,
       FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', c.recebimento_de_c_pia_de_documentos_1) AS data_recebimento_documentos,
