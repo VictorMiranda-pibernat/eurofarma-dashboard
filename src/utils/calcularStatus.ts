@@ -183,7 +183,10 @@ export function calcularProcessos(
 ): ProcessoComPrazo[] {
   return dados
     .filter(processo => {
-      if (isProcessoFinalizadoOuCancelado(processo.status)) return false
+      if (
+        isProcessoFinalizadoOuCancelado(processo.status) ||
+        isProcessoFinalizadoOuCancelado(processo.fase_pipefy || '')
+      ) return false
       if (excluirQuando?.(processo)) return false
 
       const inicio = processo[dataInicio] as string | null

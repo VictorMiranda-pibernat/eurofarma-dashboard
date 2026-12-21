@@ -88,6 +88,10 @@ export const FASES_PIPEFY: DefinicaoFasePipefy[] = [
       ...mockMetricas.filter((m) => m.id === 2),
       ...mockMetricas.filter((m) => m.id === 3),
     ],
+    filtrarProcessos: (processos, metrica) =>
+      metrica.id === 10
+        ? processos.filter((p) => p.fase_pipefy === 'PRONTIDÃO')
+        : processos,
   },
   {
     nome: 'Trânsito Internacional',
@@ -99,6 +103,10 @@ export const FASES_PIPEFY: DefinicaoFasePipefy[] = [
       ...mockMetricas.filter((m) => m.id === 18),
       ...mockLogisticaMetricas.filter((m) => [1].includes(m.id)),
     ],
+    filtrarProcessos: (processos, metrica) =>
+      metrica.id === 18
+        ? processos.filter((p) => p.fase_pipefy === 'TRANSITO INTERNACIONAL')
+        : processos,
   },
   {
     nome: 'Gestão Aduaneira',

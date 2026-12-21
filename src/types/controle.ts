@@ -18,6 +18,7 @@ export type ProcessoImportacao = {
 
 
   status: string
+  fase_pipefy?: string | null
   referencia_cliente: string
   numero_processo: string
   responsavel: string
