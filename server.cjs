@@ -241,23 +241,6 @@ app.get('/api/processos', async (req, res) => {
       GROUP BY TRIM(refer_ncia_cliente), NULLIF(TRIM(refer_ncia_pibernat_1), '')
     ),
 
-    cards_cli AS (
-      SELECT
-        TRIM(refer_ncia_cliente) AS ref_cliente,
-        ANY_VALUE(NULLIF(TRIM(current_phase), '')) AS current_phase,
-        MAX(data_da_solicita_o) AS data_da_solicita_o,
-        MAX(recebimento_de_proforma) AS recebimento_de_proforma,
-        MAX(conferencia_de_proforma) AS conferencia_de_proforma,
-        ANY_VALUE(NULLIF(TRIM(an_lise_de_proforma), '')) AS an_lise_de_proforma,
-        MAX(previs_o_de_disponibilidade_da_carga) AS previs_o_de_disponibilidade_da_carga,
-        MAX(carga_dispon_vel_na_origem_1) AS carga_dispon_vel_na_origem_1,
-        MAX(data_do_recebimento_danfe) AS data_do_recebimento_danfe,
-        MAX(faturado) AS faturado
-      FROM \`warehouse-pibernat.SPA.EUROFARMA_CARDS\`
-      WHERE NULLIF(TRIM(refer_ncia_cliente), '') IS NOT NULL
-      GROUP BY TRIM(refer_ncia_cliente)
-    ),
-
     processos_base AS (
       SELECT
         COALESCE(t.STATUS_PROCESSO, 'Pendente') AS status,
@@ -269,12 +252,12 @@ app.get('/api/processos', async (req, res) => {
         COALESCE(NULLIF(t.EXPORTADOR, ''), NULLIF(t.NOME_EXPORTADOR, ''), 'Não informado') AS exportador,
         COALESCE(t.MODAL, 'Não informado') AS modal,
         CAST(NULL AS BOOL) AS possui_li,
-        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(cards_agg.data_da_solicita_o, cards_cli.data_da_solicita_o, t.DATA_SOLICITACAO)) AS data_recebimento_pedido,
-        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(cards_agg.recebimento_de_proforma, cards_cli.recebimento_de_proforma, t.RECEBIMENTO_PROFORMA)) AS data_recebimento_proforma,
-        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(cards_agg.conferencia_de_proforma, cards_cli.conferencia_de_proforma, t.CONFERENCIA_PROFORMA)) AS data_conferencia_proforma,
-        COALESCE(cards_agg.an_lise_de_proforma, cards_cli.an_lise_de_proforma, NULLIF(TRIM(t.ANALISE_PROFORMA), ''), '') AS analise_proforma,
-        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(cards_agg.previs_o_de_disponibilidade_da_carga, cards_cli.previs_o_de_disponibilidade_da_carga, t.PREVISAO_DISPONIBILIDADE_CARGA)) AS data_previsao_disponibilidade,
-        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(cards_agg.carga_dispon_vel_na_origem_1, cards_cli.carga_dispon_vel_na_origem_1, t.CARGA_DISPONIVEL)) AS data_disponibilidade,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(cards_agg.data_da_solicita_o, t.DATA_SOLICITACAO)) AS data_recebimento_pedido,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(cards_agg.recebimento_de_proforma, t.RECEBIMENTO_PROFORMA)) AS data_recebimento_proforma,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(cards_agg.conferencia_de_proforma, t.CONFERENCIA_PROFORMA)) AS data_conferencia_proforma,
+        COALESCE(cards_agg.an_lise_de_proforma, NULLIF(TRIM(t.ANALISE_PROFORMA), ''), '') AS analise_proforma,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(cards_agg.previs_o_de_disponibilidade_da_carga, t.PREVISAO_DISPONIBILIDADE_CARGA)) AS data_previsao_disponibilidade,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(cards_agg.carga_dispon_vel_na_origem_1, t.CARGA_DISPONIVEL)) AS data_disponibilidade,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(t.DATA_CONFIRMACAO_BOOKING, cards_agg.data_confirmacao_booking)) AS data_confirmacao_booking,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(t.DOCUMENTOS_RECEBIDOS, cards_agg.data_recebimento_documentos_cards)) AS data_recebimento_documentos,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(t.RECEBIMENTO_COPIA_DOCUMENTOS, cards_agg.data_recebimento_documentos_cards)) AS data_recebimento_copia_documentos,
@@ -302,7 +285,7 @@ app.get('/api/processos', async (req, res) => {
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.DATA_DESEMBARACO) AS data_desembaraco,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.DATA_SOLICITACAO_DANFE) AS data_solicitacao_danfe,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.DATA_EMISSAO_DANFE) AS data_emissao_danfe,
-        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(t.DATA_RECEBIMENTO_DANFE, cards_agg.data_do_recebimento_danfe_cards, cards_cli.data_do_recebimento_danfe)) AS data_recebimento_danfe,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(t.DATA_RECEBIMENTO_DANFE, cards_agg.data_do_recebimento_danfe_cards)) AS data_recebimento_danfe,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.LIBERACAO_CARGA) AS data_liberacao_transporte,
         COALESCE(t.STATUS_LIBERACAO_CARGA, '') AS status_liberacao_carga,
         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', t.SAIDA_RECINTO) AS data_saida_recinto,
@@ -319,8 +302,8 @@ app.get('/api/processos', async (req, res) => {
         t.IMPORTADOR AS importador,
         t.RECINTO_ALFANDEGADO AS recinto_alfandegado,
         t.PARAMETRIZACAO AS parametrizacao,
-        COALESCE(cards_agg.current_phase, cards_cli.current_phase, '') AS fase_pipefy,
-        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', COALESCE(cards_agg.faturado_cards, cards_cli.faturado)) AS data_faturado,
+        COALESCE(cards_agg.current_phase, '') AS fase_pipefy,
+        FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%S', cards_agg.faturado_cards) AS data_faturado,
         CAST(NULL AS STRING) AS data_inicio_demurrage,
         CAST(NULL AS FLOAT64) AS valor_demurrage_usd,
         CAST(NULL AS STRING) AS data_entrada_recinto
@@ -328,14 +311,11 @@ app.get('/api/processos', async (req, res) => {
       LEFT JOIN cards_agg
         ON TRIM(t.REFERENCIA_CLIENTE) = cards_agg.ref_cliente
         AND NULLIF(TRIM(t.REFERENCIA_PIBERNAT), '') = cards_agg.ref_pibernat
-      LEFT JOIN cards_cli
-        ON TRIM(t.REFERENCIA_CLIENTE) = cards_cli.ref_cliente
-      QUALIFY
-        NULLIF(TRIM(t.REFERENCIA_PIBERNAT), '') IS NULL
-        OR ROW_NUMBER() OVER (
-          PARTITION BY TRIM(t.REFERENCIA_CLIENTE), TRIM(t.REFERENCIA_PIBERNAT)
-          ORDER BY TO_JSON_STRING(t)
-        ) = 1
+      WHERE NULLIF(TRIM(t.REFERENCIA_PIBERNAT), '') IS NOT NULL
+      QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY TRIM(t.REFERENCIA_CLIENTE), TRIM(t.REFERENCIA_PIBERNAT)
+        ORDER BY TO_JSON_STRING(t)
+      ) = 1
     )
 
     SELECT * FROM processos_base
@@ -410,33 +390,14 @@ app.get('/api/processos', async (req, res) => {
     FROM \`warehouse-pibernat.SPA.EUROFARMA_CARDS\` AS c
     WHERE NULLIF(TRIM(c.refer_ncia_cliente), '') IS NOT NULL
       AND (
-        (
-          NULLIF(TRIM(c.refer_ncia_pibernat_1), '') IS NOT NULL
-          AND NOT EXISTS (
-            SELECT 1
-            FROM processos_base AS pb
-            WHERE TRIM(pb.referencia_cliente) = TRIM(c.refer_ncia_cliente)
-              AND NULLIF(TRIM(pb.referencia_pibernat), '') = NULLIF(TRIM(c.refer_ncia_pibernat_1), '')
-          )
-        )
-        OR (
-          NULLIF(TRIM(c.refer_ncia_pibernat_1), '') IS NULL
-          AND (c.carga_dispon_vel_na_origem_1 IS NOT NULL OR c.data_efetiva_de_coleta_1 IS NOT NULL)
-          AND NOT EXISTS (
-            SELECT 1
-            FROM processos_base AS pb
-            WHERE TRIM(pb.referencia_cliente) = TRIM(c.refer_ncia_cliente)
-              AND NULLIF(TRIM(pb.referencia_pibernat), '') IS NULL
-              AND (pb.data_disponibilidade IS NOT NULL OR pb.data_efetiva_coleta IS NOT NULL)
-          )
+        NULLIF(TRIM(c.refer_ncia_pibernat_1), '') IS NULL
+        OR NOT EXISTS (
+          SELECT 1
+          FROM processos_base AS pb
+          WHERE TRIM(pb.referencia_cliente) = TRIM(c.refer_ncia_cliente)
+            AND NULLIF(TRIM(pb.referencia_pibernat), '') = NULLIF(TRIM(c.refer_ncia_pibernat_1), '')
         )
       )
-    QUALIFY ROW_NUMBER() OVER (
-      PARTITION BY
-        TRIM(c.refer_ncia_cliente),
-        COALESCE(NULLIF(TRIM(c.refer_ncia_pibernat_1), ''), NULLIF(TRIM(c.refer_ncia_card), ''), '')
-      ORDER BY TO_JSON_STRING(c)
-    ) = 1
   `;
 
   try {
