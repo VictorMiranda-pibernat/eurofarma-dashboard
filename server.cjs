@@ -387,20 +387,20 @@ app.get('/api/processos', async (req, res) => {
       CAST(NULL AS STRING) AS data_inicio_demurrage,
       CAST(NULL AS FLOAT64) AS valor_demurrage_usd,
       CAST(NULL AS STRING) AS data_entrada_recinto
-    FROM \`warehouse-pibernat.SPA.EUROFARMA_CARDS\` AS c
+          FROM \`warehouse-pibernat.SPA.EUROFARMA_CARDS\` AS c
     WHERE NULLIF(TRIM(c.refer_ncia_cliente), '') IS NOT NULL
-  AND NOT EXISTS (
-    SELECT 1
-    FROM processos_base AS pb
-    WHERE TRIM(pb.referencia_cliente) = TRIM(c.refer_ncia_cliente)
-      AND (
-        LOWER(TRIM(pb.status)) = 'processo cancelado'
-        OR (
-          NULLIF(TRIM(c.refer_ncia_pibernat_1), '') IS NOT NULL
-          AND NULLIF(TRIM(pb.referencia_pibernat), '') = NULLIF(TRIM(c.refer_ncia_pibernat_1), '')
-        )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM \`${bigqueryDatasetTable}\` AS t_cancel
+        WHERE TRIM(t_cancel.REFERENCIA_CLIENTE) = TRIM(c.refer_ncia_cliente)
+          AND LOWER(TRIM(COALESCE(t_cancel.STATUS_PROCESSO, ''))) = 'processo cancelado'
       )
-  )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM processos_base AS pb
+        WHERE TRIM(pb.referencia_cliente) = TRIM(c.refer_ncia_cliente)
+          AND NULLIF(TRIM(pb.referencia_pibernat), '') = NULLIF(TRIM(c.refer_ncia_pibernat_1), '')
+      )
   `;
 
   try {
