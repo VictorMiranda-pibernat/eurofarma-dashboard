@@ -389,15 +389,18 @@ app.get('/api/processos', async (req, res) => {
       CAST(NULL AS STRING) AS data_entrada_recinto
     FROM \`warehouse-pibernat.SPA.EUROFARMA_CARDS\` AS c
     WHERE NULLIF(TRIM(c.refer_ncia_cliente), '') IS NOT NULL
+  AND NOT EXISTS (
+    SELECT 1
+    FROM processos_base AS pb
+    WHERE TRIM(pb.referencia_cliente) = TRIM(c.refer_ncia_cliente)
       AND (
-        NULLIF(TRIM(c.refer_ncia_pibernat_1), '') IS NULL
-        OR NOT EXISTS (
-          SELECT 1
-          FROM processos_base AS pb
-          WHERE TRIM(pb.referencia_cliente) = TRIM(c.refer_ncia_cliente)
-            AND NULLIF(TRIM(pb.referencia_pibernat), '') = NULLIF(TRIM(c.refer_ncia_pibernat_1), '')
+        LOWER(TRIM(pb.status)) = 'processo cancelado'
+        OR (
+          NULLIF(TRIM(c.refer_ncia_pibernat_1), '') IS NOT NULL
+          AND NULLIF(TRIM(pb.referencia_pibernat), '') = NULLIF(TRIM(c.refer_ncia_pibernat_1), '')
         )
       )
+  )
   `;
 
   try {
