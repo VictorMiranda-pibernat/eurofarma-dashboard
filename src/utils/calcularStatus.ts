@@ -150,6 +150,11 @@ export function calcularProcessosHistorico(
 ): ProcessoComPrazo[] {
   return dados
     .filter(processo => {
+      if (
+        isProcessoFinalizadoOuCancelado(processo.status) ||
+        isProcessoFinalizadoOuCancelado(processo.fase_pipefy || '')
+      ) return false
+
       const inicio = processo[dataInicio] as string | null
       const fim = processo[dataFim] as string | null
 
@@ -220,7 +225,7 @@ export function calcularVencimentoArmazenagem(
 
   return dados
     .filter(processo => {
-      if (isProcessoFinalizadoOuCancelado(processo.status)) return false
+      if ( isProcessoFinalizadoOuCancelado(processo.status) || isProcessoFinalizadoOuCancelado(processo.fase_pipefy || '')) return false
       if (processo.data_saida_recinto?.trim()) return false
       return Boolean(processo.data_vencimento_armazenagem?.trim())
     })
